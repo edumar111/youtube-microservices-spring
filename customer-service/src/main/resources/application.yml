@@ -6,6 +6,12 @@ spring:
       enabled: true
   profiles:
     active: local
+  # Ep. 11: Resource Server — validación de JWT por JWKS del Authorization Server
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
   jpa:
     hibernate:
       ddl-auto: none

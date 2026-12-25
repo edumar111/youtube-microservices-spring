@@ -46,6 +46,7 @@ public class HttpClientConfig {
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
                 .observationRegistry(observationRegistry)
+                .requestInterceptor(new BearerTokenRelayInterceptor())
                 .build();
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
                 .build()

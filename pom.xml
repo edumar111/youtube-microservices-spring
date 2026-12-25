@@ -20,6 +20,7 @@
     <description>Microservicios Modernos con Spring Boot 4 y Java 25 — Digital Lab Academy (tienda online)</description>
 
     <modules>
+        <module>auth-server</module>
         <module>product-service</module>
         <module>customer-service</module>
         <module>shopping-service</module>
