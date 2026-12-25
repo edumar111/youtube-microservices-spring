@@ -33,7 +33,7 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
 
-        <!-- Ep. 8: Resilience4j (retry con fallback) -->
+        <!-- Ep. 8: Resilience4j (circuit breaker, retry, timeout, fallback) -->
         <dependency>
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-spring-boot4</artifactId>

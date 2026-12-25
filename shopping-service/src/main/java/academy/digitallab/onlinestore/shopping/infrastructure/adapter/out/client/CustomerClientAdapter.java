@@ -2,18 +2,19 @@ package academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.clien
 
 import academy.digitallab.onlinestore.shopping.domain.model.Customer;
 import academy.digitallab.onlinestore.shopping.domain.port.out.CustomerClientPort;
-import org.springframework.resilience.annotation.Retryable;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.retry.annotation.Retry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Adaptador de salida hacia customer-service sobre el HTTP Interface.
- *
- * <p>Usa el retry <b>nativo de Spring 7</b> para compararlo con el de Resilience4j que lleva
- * {@link ProductClientAdapter}: no necesita dependencias, pero no ofrece fallback. Si se agotan
- * los intentos, el error original llega a quien hizo la llamada.
+ * Adaptador de salida hacia customer-service sobre el HTTP Interface, con Resilience4j (ep. 8).
  */
 @Component
 public class CustomerClientAdapter implements CustomerClientPort {
+
+    private static final Logger log = LoggerFactory.getLogger(CustomerClientAdapter.class);
 
     private final CustomerHttpClient httpClient;
 
@@ -21,10 +22,16 @@ public class CustomerClientAdapter implements CustomerClientPort {
         this.httpClient = httpClient;
     }
 
-    // maxRetries = 2 son 3 intentos en total: el mismo comportamiento que max-attempts: 3.
     @Override
-    @Retryable(maxRetries = 2, delay = 300)
+    @CircuitBreaker(name = "customerClient")
+    @Retry(name = "customerClient", fallbackMethod = "getCustomerFallback")
     public Customer getCustomer(Long id) {
         return httpClient.getCustomer(id);
+    }
+
+    @SuppressWarnings("unused")
+    private Customer getCustomerFallback(Long id, Throwable t) {
+        log.warn("Fallback getCustomer({}): customer-service no disponible ({})", id, t.toString());
+        return new Customer(id, "unavailable", "unavailable", "unavailable");
     }
 }
