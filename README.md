@@ -159,6 +159,7 @@ Las ramas antiguas (`01-multimodulo` … `16-frontend`) se conservan con la nume
 ## 📚 Documentación
 Ver la carpeta [`docs/`](docs/):
 - `PLAN-IMPLEMENTACION.md` — plan completo de la migración (ep. 1–15).
+- `PLAN-RAMAS-EPISODIOS.md` — plan de las ramas por episodio (ya ejecutado).
 - `TDD-vs-TESTCONTAINERS.md` — tests: unitarios vs integración; TDD vs Testcontainers.
 - `EP15-ASISTENTE-SPRING-AI.md` — asistente IA: Tool Calling, MCP, RAG, widget y configuración.
 
