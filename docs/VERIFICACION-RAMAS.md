@@ -5,7 +5,8 @@ Hecha el 25 de diciembre de 2026 con GraalVM 25.0.5.1 y Docker 29.8.2, en macOS 
 - **Tests:** `./mvnw clean verify` en cada rama final.
 - **Humo:** el sistema del episodio levantado de verdad, con las comprobaciones de la tabla. Desde T2 · 6, el puerto 9000 del
   `auth-server` se publicó en el 19000 porque el 9000 estaba ocupado.
-- **Commit:** el de código. Encima de él, cada rama lleva solo el commit de `AYUDA_EPISODIO.md`.
+- **Commit:** el de código con el que se hizo la verificación. Encima de él van los de `AYUDA_EPISODIO.md` y, desde
+  T2 · 6, el arreglo del healthcheck descrito al final.
 
 | Rama final | Commit | Tests | Humo | Resultado |
 | --- | --- | ---: | --- | --- |
@@ -33,3 +34,18 @@ Las ramas de T1 · 2, 4, 5 y 6 compilan, pero todavía no tienen tests: llegan e
 
 **Invariante:** sin `AYUDA_EPISODIO.md`, el código de `especial_ia_final` es idéntico al de `main`. Solo difieren `README.md`, `docs/` y `scripts/episodios/`,
 que documentan las ramas (`git diff --stat main especial_ia_final`).
+
+## Arreglo posterior: healthcheck del `auth-server`
+
+El healthcheck usaba `wget`, que no viene en la imagen JRE, y el contenedor quedaba siempre `unhealthy`. Ahora usa `bash`.
+Se comprobó en cada rama final levantando solo `auth-server` con `docker compose up --build --wait`, con el puerto publicado
+en el 19000. No se repitieron los tests ni el humo completo, porque solo cambia `docker-compose.yml`.
+
+| Rama final | Commit del arreglo | Estado de `auth-server` |
+| --- | --- | --- |
+| `t2_episodio_06_final` | `ea242b9` | `healthy` |
+| `t2_episodio_07_final` | `35d02ec` | `healthy` |
+| `t2_episodio_08_final` | `0d39215` | `healthy` |
+| `t2_episodio_09_final` | `0fcc4a9` | `healthy` |
+| `t2_episodio_10_final` | `b555675` | `healthy` |
+| `especial_ia_final` | `cd73205` | `healthy` |
