@@ -181,7 +181,7 @@ git checkout t2_episodio_10_final                   # el proyecto al terminar
  # (sin Eureka). Configuración 12-Factor por variables de entorno. Los servicios validan JWT
  # emitidos por el auth-server (ep. 11).
  services:
-@@ -121,5 +121,39 @@ services:
+@@ -122,5 +122,39 @@ services:
        customer-service:
          condition: service_started
  
