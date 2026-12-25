@@ -50,7 +50,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 ### `docker-compose.yml`
 
 ````diff
-@@ -33,6 +33,24 @@ services:
+@@ -34,6 +34,24 @@ services:
        timeout: 5s
        retries: 10
  
@@ -75,7 +75,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
    product-service:
      build:
        context: .
-@@ -43,6 +61,8 @@ services:
+@@ -44,6 +62,8 @@ services:
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
        AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
@@ -84,7 +84,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
      ports:
        - "8091:8091"
      depends_on:
-@@ -50,6 +70,8 @@ services:
+@@ -51,6 +71,8 @@ services:
          condition: service_healthy
        auth-server:
          condition: service_started
@@ -93,7 +93,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
  
    customer-service:
      build:
-@@ -79,6 +101,8 @@ services:
+@@ -80,6 +102,8 @@ services:
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
        AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
@@ -102,7 +102,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
        # Descubrimiento por DNS de Docker: nombres de servicio como host
        CLIENTS_PRODUCT_URL: http://product-service:8091
        CLIENTS_CUSTOMER_URL: http://customer-service:8092
-@@ -89,6 +113,8 @@ services:
+@@ -90,6 +114,8 @@ services:
          condition: service_healthy
        auth-server:
          condition: service_started
