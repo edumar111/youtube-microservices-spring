@@ -15,7 +15,7 @@ import java.util.List;
 public class InvoicePersistenceMapper {
 
     public InvoiceItem toDomain(InvoiceItemEntity entity) {
-        return new InvoiceItem(entity.getId(), entity.getQuantity(), entity.getPrice(), entity.getProductId());
+        return new InvoiceItem(entity.getId(), entity.getQuantity(), entity.getPrice(), entity.getProductId(), null);
     }
 
     public InvoiceItemEntity toEntity(InvoiceItem item) {
@@ -29,6 +29,7 @@ public class InvoicePersistenceMapper {
                 entity.getNumberInvoice(),
                 entity.getDescription(),
                 entity.getCustomerId(),
+                null,
                 entity.getCreateAt(),
                 items,
                 entity.getState());

@@ -13,7 +13,7 @@
 
     <artifactId>shopping-service</artifactId>
     <name>shopping-service</name>
-    <description>Facturación (arquitectura hexagonal)</description>
+    <description>Facturación; orquesta product y customer (arquitectura hexagonal)</description>
 
     <dependencies>
         <dependency>

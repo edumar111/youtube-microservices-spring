@@ -58,11 +58,18 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shoppingdb
       SPRING_DATASOURCE_USERNAME: store
       SPRING_DATASOURCE_PASSWORD: store
+      # Descubrimiento por DNS de Docker: nombres de servicio como host
+      CLIENTS_PRODUCT_URL: http://product-service:8091
+      CLIENTS_CUSTOMER_URL: http://customer-service:8092
     ports:
       - "8093:8093"
     depends_on:
       postgres:
         condition: service_healthy
+      product-service:
+        condition: service_started
+      customer-service:
+        condition: service_started
 
 volumes:
   pgdata:

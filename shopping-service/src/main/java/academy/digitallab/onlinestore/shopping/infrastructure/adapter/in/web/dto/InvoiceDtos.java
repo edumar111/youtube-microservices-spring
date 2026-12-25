@@ -1,5 +1,7 @@
 package academy.digitallab.onlinestore.shopping.infrastructure.adapter.in.web.dto;
 
+import academy.digitallab.onlinestore.shopping.domain.model.Customer;
+import academy.digitallab.onlinestore.shopping.domain.model.Product;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -32,7 +34,8 @@ public final class InvoiceDtos {
             Long id,
             Long productId,
             Double quantity,
-            Double price) {
+            Double price,
+            Product product) {
     }
 
     public record InvoiceResponse(
@@ -40,6 +43,7 @@ public final class InvoiceDtos {
             String numberInvoice,
             String description,
             Long customerId,
+            Customer customer,
             LocalDate createdAt,
             List<InvoiceItemResponse> items,
             String state) {

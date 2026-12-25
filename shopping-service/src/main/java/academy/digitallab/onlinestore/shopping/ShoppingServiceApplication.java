@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Shopping Service — facturación. Guarda facturas que apuntan a clientes y productos solo por
- * su identificador: todavía no habla con los otros servicios.
+ * Shopping Service — facturación. Orquesta product-service y customer-service
+ * mediante RestClient + HTTP Interfaces (descubrimiento por DNS de Docker).
  */
 @SpringBootApplication
 public class ShoppingServiceApplication {
