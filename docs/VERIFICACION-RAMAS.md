@@ -10,25 +10,25 @@ Hecha el 25 de diciembre de 2026 con GraalVM 25.0.5.1 y Docker 29.8.2, en macOS 
 
 | Rama final | Commit | Tests | Humo | Resultado |
 | --- | --- | ---: | --- | --- |
-| `t1_episodio_02_final` | `a6cfb94` | 0 | JAR local: `GET /products` devuelve 3 productos | Pasa |
-| `t1_episodio_04_final` | `a087236` | 0 | JAR local: 200, 404, 409, 400 y consola H2 | Pasa |
-| `t1_episodio_05_final` | `d7f4c7e` | 0 | JAR local: cliente y factura solo con identificadores | Pasa |
-| `t1_episodio_06_final` | `dfcd69e` | 0 | Compose: tres servicios sobre PostgreSQL | Pasa |
-| `t1_episodio_07_final` | `06ba789` | 7 | Compose: igual que T1 · 6 | Pasa |
-| `t1_episodio_08_final` | `66f753d` | 7 | Compose: igual, con variables de entorno | Pasa |
-| `t1_episodio_09_final` | `5c6618b` | 7 | Compose y carga: 1.000 peticiones en 5,1 s sin virtual threads y 1,6 s con ellos | Pasa |
-| `t1_episodio_10_final` | `74d2edb` | 7 | Binario nativo de Product: 200, 201, 400 y 404 como el JAR; arranca en 0,11 s frente a 1,79 s | Pasa |
-| `t2_episodio_01_final` | `92cf3c8` | 8 | Factura enriquecida, stock descontado; con Product apagado, 500 y factura guardada | Pasa |
-| `t2_episodio_02_final` | `fd2bad4` | 10 | Con Product apagado, fallback y 201; con Customer apagado, 500 | Pasa |
-| `t2_episodio_03_final` | `8cd8875` | 9 | Circuito `OPEN` y fallback en los dos clientes | Pasa |
-| `t2_episodio_04_final` | `c142038` | 9 | Por Kong: `X-Request-Id` y 429 al pasar el límite | Pasa |
-| `t2_episodio_05_final` | `084fafc` | 9 | Una traza en Jaeger con los tres servicios | Pasa |
-| `t2_episodio_06_final` | `565f2a8` | 12 | 401 sin token; con token, factura enriquecida | Pasa |
-| `t2_episodio_07_final` | `be2d401` | 12 | Factura `CONFIRMED` con stock y `CANCELLED` sin él | Pasa |
-| `t2_episodio_08_final` | `658f2c2` | 12 | Prometheus lee 3 de 3 servicios y Grafana responde | Pasa |
-| `t2_episodio_09_final` | `acaea80` | 14 | 593 productos sin token, login propio y CORS | Pasa |
-| `t2_episodio_10_final` | `d41ceb9` | 23 | Respuesta perdida: 2 cobros sin clave y 1 con ella; `UNKNOWN` reconciliado a `APPROVED` | Pasa |
-| `especial_ia_final` | `5d74792` | 17 | Chat por Kong con el LLM desactivado; con `claude-haiku-4-5`, 4 respuestas iguales al catálogo | Pasa |
+| `t1_episodio_02_final` | `0566ab3` | 0 | JAR local: `GET /products` devuelve 3 productos | Pasa |
+| `t1_episodio_04_final` | `fba73e5` | 0 | JAR local: 200, 404, 409, 400 y consola H2 | Pasa |
+| `t1_episodio_05_final` | `7067dab` | 0 | JAR local: cliente y factura solo con identificadores | Pasa |
+| `t1_episodio_06_final` | `39a5ce8` | 0 | Compose: tres servicios sobre PostgreSQL | Pasa |
+| `t1_episodio_07_final` | `1264d6f` | 7 | Compose: igual que T1 · 6 | Pasa |
+| `t1_episodio_08_final` | `c991ee5` | 7 | Compose: igual, con variables de entorno | Pasa |
+| `t1_episodio_09_final` | `d4bd2a3` | 7 | Compose y carga: 1.000 peticiones en 5,1 s sin virtual threads y 1,6 s con ellos | Pasa |
+| `t1_episodio_10_final` | `66f09a1` | 7 | Binario nativo de Product: 200, 201, 400 y 404 como el JAR; arranca en 0,11 s frente a 1,79 s | Pasa |
+| `t2_episodio_01_final` | `abee869` | 8 | Factura enriquecida, stock descontado; con Product apagado, 500 y factura guardada | Pasa |
+| `t2_episodio_02_final` | `1dea910` | 10 | Con Product apagado, fallback y 201; con Customer apagado, 500 | Pasa |
+| `t2_episodio_03_final` | `ef42b84` | 9 | Circuito `OPEN` y fallback en los dos clientes | Pasa |
+| `t2_episodio_04_final` | `ff46fc6` | 9 | Por Kong: `X-Request-Id` y 429 al pasar el límite | Pasa |
+| `t2_episodio_05_final` | `3b56ac2` | 9 | Una traza en Jaeger con los tres servicios | Pasa |
+| `t2_episodio_06_final` | `668cdc0` | 12 | 401 sin token; con token, factura enriquecida | Pasa |
+| `t2_episodio_07_final` | `07165a9` | 12 | Factura `CONFIRMED` con stock y `CANCELLED` sin él | Pasa |
+| `t2_episodio_08_final` | `dc3f4a3` | 12 | Prometheus lee 3 de 3 servicios y Grafana responde | Pasa |
+| `t2_episodio_09_final` | `ac7ce0e` | 14 | 593 productos sin token, login propio y CORS | Pasa |
+| `t2_episodio_10_final` | `24866cd` | 23 | Respuesta perdida: 2 cobros sin clave y 1 con ella; `UNKNOWN` reconciliado a `APPROVED` | Pasa |
+| `especial_ia_final` | `e88d159` | 17 | Chat por Kong con el LLM desactivado; con `claude-haiku-4-5`, 4 respuestas iguales al catálogo | Pasa |
 
 Las ramas de T1 · 2, 4, 5 y 6 compilan, pero todavía no tienen tests: llegan en T1 · 7.
 
@@ -43,9 +43,9 @@ en el 19000. No se repitieron los tests ni el humo completo, porque solo cambia 
 
 | Rama final | Commit del arreglo | Estado de `auth-server` |
 | --- | --- | --- |
-| `t2_episodio_06_final` | `ea242b9` | `healthy` |
-| `t2_episodio_07_final` | `35d02ec` | `healthy` |
-| `t2_episodio_08_final` | `0d39215` | `healthy` |
-| `t2_episodio_09_final` | `0fcc4a9` | `healthy` |
-| `t2_episodio_10_final` | `b555675` | `healthy` |
-| `especial_ia_final` | `cd73205` | `healthy` |
+| `t2_episodio_06_final` | `8368317` | `healthy` |
+| `t2_episodio_07_final` | `fe66c8e` | `healthy` |
+| `t2_episodio_08_final` | `0cd7d18` | `healthy` |
+| `t2_episodio_09_final` | `b4b9cee` | `healthy` |
+| `t2_episodio_10_final` | `bcf42bd` | `healthy` |
+| `especial_ia_final` | `3301687` | `healthy` |
