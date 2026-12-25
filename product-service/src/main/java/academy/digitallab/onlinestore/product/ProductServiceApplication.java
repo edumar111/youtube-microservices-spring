@@ -3,7 +3,13 @@ package academy.digitallab.onlinestore.product;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-/** Product Service — catálogo de productos. */
+/**
+ * Product Service — catálogo de productos y categorías.
+ *
+ * <p>Arquitectura hexagonal: el dominio (modelos, puertos y casos de uso) no conoce
+ * Spring ni JPA. La infraestructura provee los adaptadores REST (entrada) y de
+ * persistencia (salida).
+ */
 @SpringBootApplication
 public class ProductServiceApplication {
 
