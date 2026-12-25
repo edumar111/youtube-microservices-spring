@@ -81,4 +81,19 @@
         </plugins>
     </build>
 
+    <!-- ./mvnw -Pnative -pl product-service native:compile (requiere un JDK de GraalVM 25) -->
+    <profiles>
+        <profile>
+            <id>native</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.graalvm.buildtools</groupId>
+                        <artifactId>native-maven-plugin</artifactId>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
 </project>
