@@ -1,5 +1,6 @@
 package academy.digitallab.onlinestore.shopping.domain.service;
 
+import academy.digitallab.onlinestore.shopping.domain.event.InvoiceCreatedEvent;
 import academy.digitallab.onlinestore.shopping.domain.exception.NotFoundException;
 import academy.digitallab.onlinestore.shopping.domain.model.Customer;
 import academy.digitallab.onlinestore.shopping.domain.model.Invoice;
@@ -7,6 +8,7 @@ import academy.digitallab.onlinestore.shopping.domain.model.InvoiceItem;
 import academy.digitallab.onlinestore.shopping.domain.port.in.InvoiceUseCase;
 import academy.digitallab.onlinestore.shopping.domain.port.out.CustomerClientPort;
 import academy.digitallab.onlinestore.shopping.domain.port.out.InvoiceRepositoryPort;
+import academy.digitallab.onlinestore.shopping.domain.port.out.OutboxPort;
 import academy.digitallab.onlinestore.shopping.domain.port.out.ProductClientPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,13 +25,16 @@ public class InvoiceService implements InvoiceUseCase {
     private final InvoiceRepositoryPort invoiceRepository;
     private final ProductClientPort productClient;
     private final CustomerClientPort customerClient;
+    private final OutboxPort outboxPort;
 
     public InvoiceService(InvoiceRepositoryPort invoiceRepository,
                           ProductClientPort productClient,
-                          CustomerClientPort customerClient) {
+                          CustomerClientPort customerClient,
+                          OutboxPort outboxPort) {
         this.invoiceRepository = invoiceRepository;
         this.productClient = productClient;
         this.customerClient = customerClient;
+        this.outboxPort = outboxPort;
     }
 
     @Override
@@ -38,18 +43,23 @@ public class InvoiceService implements InvoiceUseCase {
         return invoiceRepository.findAll();
     }
 
-    /**
-     * Guarda la factura y después descuenta el stock de cada ítem llamando por HTTP a product-service.
-     *
-     * <p>Son dos bases de datos y ninguna transacción las cubre a la vez. No lleva
-     * {@code @Transactional} para no retener una conexión mientras se espera a la red: si el
-     * descuento falla, la factura <b>ya quedó guardada</b> y el stock no se movió. Es la
-     * inconsistencia que más adelante resuelven la saga y el outbox.
-     */
     @Override
+    @Transactional
     public Invoice create(Invoice invoice) {
-        Invoice saved = invoiceRepository.save(invoice.withState("CREATED"));
-        saved.items().forEach(item -> productClient.updateStock(item.productId(), item.quantity()));
+        // Ep. 12 — Saga + Outbox: la factura nace en estado PENDING y, en la MISMA transacción,
+        // se registra el evento en la outbox. Ya no se descuenta stock por HTTP síncrono; un
+        // relay publica el evento a Kafka y product-service descuenta el stock de forma asíncrona.
+        // El resultado (éxito/fallo) vuelve por Kafka y actualiza el estado (CONFIRMED/CANCELLED).
+        Invoice saved = invoiceRepository.save(invoice.withState("PENDING"));
+
+        InvoiceCreatedEvent event = new InvoiceCreatedEvent(
+                saved.id(),
+                saved.customerId(),
+                saved.items().stream()
+                        .map(i -> new InvoiceCreatedEvent.Item(i.productId(), i.quantity()))
+                        .toList());
+        outboxPort.append("INVOICE", saved.id(), "InvoiceCreated", event);
+
         return saved;
     }
 
@@ -95,5 +105,13 @@ public class InvoiceService implements InvoiceUseCase {
         Invoice current = invoiceRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
         return invoiceRepository.save(current.withState("DELETED"));
+    }
+
+    @Override
+    @Transactional
+    public Invoice updateState(Long id, String state) {
+        Invoice current = invoiceRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
+        return invoiceRepository.save(current.withState(state));
     }
 }

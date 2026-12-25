@@ -7,6 +7,7 @@ import academy.digitallab.onlinestore.shopping.domain.model.Product;
 import academy.digitallab.onlinestore.shopping.domain.port.in.InvoiceUseCase;
 import academy.digitallab.onlinestore.shopping.domain.port.out.CustomerClientPort;
 import academy.digitallab.onlinestore.shopping.domain.port.out.ProductClientPort;
+import academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.persistence.OutboxJpaRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,7 +21,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -47,28 +47,25 @@ class ShoppingServiceIntegrationTest {
     @MockitoBean
     CustomerClientPort customerClient;
 
+    @Autowired
+    OutboxJpaRepository outboxRepository;
+
     @Test
-    void createInvoiceDiscountsStockOfEachItem() {
-        Invoice created = invoiceUseCase.create(newInvoice("0002"));
-
-        assertThat(created.id()).isNotNull();
-        assertThat(created.state()).isEqualTo("CREATED");
-        verify(productClient).updateStock(1L, 3.0);
-    }
-
-    /** Deja a la vista la inconsistencia: el stock no se descontó, pero la factura existe. */
-    @Test
-    void invoiceSurvivesWhenStockDiscountFails() {
-        when(productClient.updateStock(any(), any())).thenThrow(new RuntimeException("connection refused"));
-
-        assertThatThrownBy(() -> invoiceUseCase.create(newInvoice("0003"))).hasMessage("connection refused");
-
-        assertThat(invoiceUseCase.findAll()).extracting(Invoice::numberInvoice).contains("0003");
-    }
-
-    private static Invoice newInvoice(String number) {
-        return new Invoice(null, number, "compra", 1L, null, null,
+    void createInvoiceIsPendingAndWritesOutboxEvent() {
+        Invoice invoice = new Invoice(null, "0002", "compra", 1L, null, null,
                 List.of(new InvoiceItem(null, 3.0, 10.0, 1L, null)), null);
+
+        long outboxBefore = outboxRepository.count();
+        Invoice created = invoiceUseCase.create(invoice);
+
+        // Ep. 12: la factura nace PENDING; el descuento de stock es asíncrono (saga).
+        assertThat(created.id()).isNotNull();
+        assertThat(created.state()).isEqualTo("PENDING");
+        // Se escribió un evento en la outbox en la misma transacción.
+        assertThat(outboxRepository.count()).isEqualTo(outboxBefore + 1);
+        assertThat(outboxRepository.findTop100BySentFalseOrderByIdAsc())
+                .anyMatch(e -> "InvoiceCreated".equals(e.getEventType())
+                        && e.getAggregateId().equals(created.id()));
     }
 
     @Test

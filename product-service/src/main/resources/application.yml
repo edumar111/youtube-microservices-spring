@@ -22,9 +22,28 @@ spring:
   sql:
     init:
       mode: always
+  # Ep. 12 — Kafka (participante de la saga)
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: product-saga
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 server:
   port: 8091
+
+# Ep. 12 — saga desactivada por defecto (se activa en Docker y en el test de Kafka)
+app:
+  saga:
+    enabled: ${APP_SAGA_ENABLED:false}
+    topics:
+      invoice-created: invoice-created
+      stock-processed: stock-processed
 
 management:
   # Ep. 10: tracing distribuido

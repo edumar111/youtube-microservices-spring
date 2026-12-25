@@ -18,4 +18,7 @@ public interface InvoiceUseCase {
     Invoice update(Long id, Invoice invoice);
 
     Invoice delete(Long id);
+
+    /** Ep. 12: actualiza el estado de la factura según el resultado de la saga. */
+    Invoice updateState(Long id, String state);
 }
