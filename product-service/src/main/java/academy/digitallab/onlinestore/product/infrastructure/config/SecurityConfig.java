@@ -21,7 +21,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))  // la consola H2 usa frames
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/**").permitAll()  // dev: health y métricas públicas
+                        .requestMatchers("/actuator/**").permitAll()  // dev: métricas/health públicas para Prometheus
                         .requestMatchers("/h2-console/**").permitAll()  // solo existe en el perfil local
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
