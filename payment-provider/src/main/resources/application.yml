@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: payment-provider
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8096
+
+# Más que el timeout de lectura de payment-service (2 s): la respuesta llega cuando ya nadie espera
+simulator:
+  response-delay: 5s

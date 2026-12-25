@@ -68,6 +68,8 @@ make down
 | product-service | http://localhost:8091 | catálogo (GET público) |
 | customer-service | http://localhost:8092 | clientes |
 | shopping-service | http://localhost:8093 | facturación (saga) |
+| payment-service | http://localhost:8094 | pagos |
+| payment-provider | http://localhost:8096 | proveedor de pagos simulado |
 | Jaeger (trazas) | http://localhost:16686 | OpenTelemetry |
 | Prometheus | http://localhost:9090 | métricas |
 | Grafana | http://localhost:3000 | dashboards (admin/admin) |
@@ -82,7 +84,7 @@ make down
 
 ```bash
 export JAVA_HOME=<ruta-a-tu-JDK-25>
-./mvnw clean verify        # 5 módulos, tests de integración con Testcontainers (requiere Docker)
+./mvnw clean verify        # 6 módulos, tests de integración con Testcontainers (requiere Docker)
 ```
 
 ## Ejecutar un servicio en local (sin Docker, perfil H2)
@@ -105,6 +107,8 @@ Cada microservicio usa **arquitectura hexagonal**: `domain` (modelos, puertos, c
 | product-service | 8091 | Catálogo (catálogo público; escrituras protegidas) |
 | customer-service | 8092 | Clientes y regiones |
 | shopping-service | 8093 | Facturación; saga + outbox |
+| payment-service | 8094 | Pagos; idempotencia + reconciliación |
+| payment-provider | 8096 | Proveedor simulado: cobra y puede perder la respuesta |
 
 ## 🌿 Ramas por episodio
 `main` es el estado más avanzado. Hay una rama por episodio: `01-multimodulo` … `15-spring-ai` y `16-frontend`.

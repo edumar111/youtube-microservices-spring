@@ -36,6 +36,14 @@ services:
           - /invoices
         strip_path: false
 
+  - name: payment-service
+    url: http://payment-service:8094
+    routes:
+      - name: payments
+        paths:
+          - /payments
+        strip_path: false
+
 # Rate limiting global (política local, en memoria de cada nodo Kong).
 plugins:
   - name: rate-limiting

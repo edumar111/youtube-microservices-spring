@@ -24,6 +24,8 @@
         <module>product-service</module>
         <module>customer-service</module>
         <module>shopping-service</module>
+        <module>payment-provider</module>
+        <module>payment-service</module>
     </modules>
 
     <properties>

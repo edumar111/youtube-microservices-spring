@@ -8,6 +8,8 @@ COPY auth-server/pom.xml auth-server/pom.xml
 COPY product-service/pom.xml product-service/pom.xml
 COPY customer-service/pom.xml customer-service/pom.xml
 COPY shopping-service/pom.xml shopping-service/pom.xml
+COPY payment-provider/pom.xml payment-provider/pom.xml
+COPY payment-service/pom.xml payment-service/pom.xml
 RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw && ./mvnw -q -pl shopping-service -am dependency:go-offline -DskipTests || true
 
 COPY shopping-service/src shopping-service/src

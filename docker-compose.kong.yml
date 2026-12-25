@@ -25,6 +25,8 @@ services:
         condition: service_started
       shopping-service:
         condition: service_started
+      payment-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 10s

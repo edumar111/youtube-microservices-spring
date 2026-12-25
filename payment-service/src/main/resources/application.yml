@@ -1,0 +1,86 @@
+spring:
+  application:
+    name: payment-service
+  threads:
+    virtual:
+      enabled: true
+  profiles:
+    active: local
+  # Ep. 11: Resource Server — validación de JWT por JWKS del Authorization Server
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${AUTH_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    show-sql: false
+  sql:
+    init:
+      mode: always
+
+server:
+  port: 8094
+
+app:
+  # Ponlo a false para ver el cobro duplicado: los reintentos dejan de enviar la clave
+  idempotency:
+    enabled: ${APP_IDEMPOTENCY_ENABLED:true}
+  reconciliation:
+    delay: 5s
+    # Mayor que lo que puede durar un cobro con sus reintentos, para no tocar los que siguen en curso
+    min-age: 30s
+
+clients:
+  shopping:
+    url: ${CLIENTS_SHOPPING_URL:http://localhost:8093}
+    read-timeout: 10s
+  provider:
+    url: ${CLIENTS_PROVIDER_URL:http://localhost:8096}
+    read-timeout: 2s
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # OTEL_EXPORTER_OTLP_ENDPOINT es la URL base del colector (estándar de OpenTelemetry)
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:mem:paymentdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/paymentdb}
+    username: ${SPRING_DATASOURCE_USERNAME:store}
+    password: ${SPRING_DATASOURCE_PASSWORD:store}
+    driver-class-name: org.postgresql.Driver

@@ -2,3 +2,4 @@
 CREATE DATABASE productdb;
 CREATE DATABASE customerdb;
 CREATE DATABASE shoppingdb;
+CREATE DATABASE paymentdb;

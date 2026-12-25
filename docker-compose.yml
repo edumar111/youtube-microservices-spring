@@ -1,5 +1,5 @@
 # Docker Compose del stack (núcleo + seguridad):
-# PostgreSQL + Authorization Server + los 3 microservicios. Descubrimiento por DNS de Docker
+# PostgreSQL + Authorization Server + los microservicios. Descubrimiento por DNS de Docker
 # (sin Eureka). Configuración 12-Factor por variables de entorno. Los servicios validan JWT
 # emitidos por el auth-server (ep. 11).
 services:
@@ -119,6 +119,40 @@ services:
       product-service:
         condition: service_started
       customer-service:
+        condition: service_started
+
+  # PAY-017 — proveedor de pagos simulado. Puerto publicado solo para la demo; no pasa por Kong
+  payment-provider:
+    build:
+      context: .
+      dockerfile: payment-provider/Dockerfile
+    ports:
+      - "8096:8096"
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/paymentdb
+      SPRING_DATASOURCE_USERNAME: store
+      SPRING_DATASOURCE_PASSWORD: store
+      AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
+      CLIENTS_SHOPPING_URL: http://shopping-service:8093
+      CLIENTS_PROVIDER_URL: http://payment-provider:8096
+      # APP_IDEMPOTENCY_ENABLED=false make up  => reproduce el cobro duplicado
+      APP_IDEMPOTENCY_ENABLED: ${APP_IDEMPOTENCY_ENABLED:-true}
+    ports:
+      - "8094:8094"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth-server:
+        condition: service_started
+      shopping-service:
+        condition: service_started
+      payment-provider:
         condition: service_started
 
 volumes:
