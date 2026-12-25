@@ -1,5 +1,5 @@
-# Docker Compose del stack: PostgreSQL + los 3 microservicios. Dentro de la red
-# de Compose, cada contenedor encuentra a los demás por su nombre (por ejemplo, "postgres").
+# Docker Compose del stack: PostgreSQL + los 3 microservicios. Descubrimiento por DNS de Docker
+# (sin Eureka). Configuración 12-Factor por variables de entorno.
 services:
 
   postgres:
@@ -25,6 +25,9 @@ services:
       dockerfile: product-service/Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/productdb
+      SPRING_DATASOURCE_USERNAME: store
+      SPRING_DATASOURCE_PASSWORD: store
     ports:
       - "8091:8091"
     depends_on:
@@ -37,6 +40,9 @@ services:
       dockerfile: customer-service/Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/customerdb
+      SPRING_DATASOURCE_USERNAME: store
+      SPRING_DATASOURCE_PASSWORD: store
     ports:
       - "8092:8092"
     depends_on:
@@ -49,6 +55,9 @@ services:
       dockerfile: shopping-service/Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shoppingdb
+      SPRING_DATASOURCE_USERNAME: store
+      SPRING_DATASOURCE_PASSWORD: store
     ports:
       - "8093:8093"
     depends_on:

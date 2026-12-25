@@ -1,14 +1,8 @@
 spring:
   application:
     name: customer-service
-  datasource:
-    url: jdbc:h2:mem:customerdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
-  h2:
-    console:
-      enabled: true
+  profiles:
+    active: local
   jpa:
     hibernate:
       ddl-auto: none
@@ -35,9 +29,23 @@ management:
 spring:
   config:
     activate:
+      on-profile: local
+  datasource:
+    url: jdbc:h2:mem:customerdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+
+---
+spring:
+  config:
+    activate:
       on-profile: postgres
   datasource:
-    url: jdbc:postgresql://postgres:5432/customerdb
-    username: store
-    password: store
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/customerdb}
+    username: ${SPRING_DATASOURCE_USERNAME:store}
+    password: ${SPRING_DATASOURCE_PASSWORD:store}
     driver-class-name: org.postgresql.Driver
