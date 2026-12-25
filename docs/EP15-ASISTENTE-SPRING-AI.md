@@ -35,7 +35,7 @@ Es la confusión más común. Aquí conviven **dos direcciones distintas**, y ha
 [ API de Anthropic / modelo Claude ]   (vive en la nube)
       │  el modelo decide: "necesito el catálogo" → pide ejecutar una tool
       ▼
-[ assistant ejecuta ProductTools.listProducts() ] --RestClient--> [ product-service ]
+[ assistant ejecuta ProductTools.searchProducts() ] --RestClient--> [ product-service ]
       │  el resultado vuelve al modelo → Claude redacta la respuesta
       ▼
 [ assistant ] devuelve JSON:  {"answer":"Tenemos adidas... $178.89, stock 5..."}
@@ -86,10 +86,10 @@ reales.** Por eso es el "cerebro/puente" entre el razonamiento del LLM y tus mic
 Usuario: "¿qué zapatillas hay y a qué precio? ¿queda stock?"
    │
    ▼
-Claude ve las tools (listProducts / getProduct) y decide: llamar a listProducts()
+Claude ve las tools (searchProducts / getProduct) y decide: llamar a searchProducts()
    │  (turno 1: el modelo NO responde, pide ejecutar la tool)
    ▼
-Spring AI ejecuta ProductTools.listProducts() → GET /products (product-service) → catálogo real
+Spring AI ejecuta ProductTools.searchProducts() → GET /products (product-service) → catálogo real
    │  (el resultado se re-inyecta al modelo)
    ▼
 Claude redacta con datos reales: "Adidas Cloudfoam $178.89, stock 5…"   (turno 2: respuesta final)
@@ -97,11 +97,14 @@ Claude redacta con datos reales: "Adidas Cloudfoam $178.89, stock 5…"   (turno
 
 **Cómo funciona con `@Tool` en Spring AI:**
 ```java
-@Tool(description = "Lista todos los productos disponibles en el catálogo de la tienda online")
-public List<ProductInfo> listProducts() {
-    return restClient.get().uri("/products").retrieve().body(...);
+@Tool(description = "Busca productos del catálogo por tipo y precio, ordenados por precio...")
+public SearchResult searchProducts(String text, Double maxPrice, Boolean mostExpensiveFirst) {
+    List<ProductInfo> catalog = restClient.get().uri("/products").retrieve().body(...);
+    return search(catalog, text, maxPrice, ...);   // filtra y ordena en Java; devuelve 10 como mucho
 }
 ```
+- **Filtrar, ordenar y limitar se hace en Java, no en el modelo.** Con una herramienta que devolvía los 593 productos
+  (338 KB), el asistente respondía mal a "los tres teclados más baratos" y cada pregunta gastaba muchos más tokens.
 - `@Tool` + su **`description`** son clave: Spring AI convierte la firma del método (nombre, parámetros,
   tipos) en un **esquema JSON** que envía al modelo junto con la pregunta.
 - El modelo **elige la herramienta leyendo la descripción** (por eso debe ser clara) y, en
@@ -168,7 +171,7 @@ assistant/
 └── src/main/
     ├── java/.../assistant/
     │   ├── AssistantApplication.java
-    │   ├── ProductTools.java        # @Tool listProducts()/getProduct(id) -> RestClient a product-service
+    │   ├── ProductTools.java        # @Tool searchProducts()/getProduct(id) -> RestClient a product-service
     │   ├── AssistantConfig.java     # ToolCallbackProvider -> lo que publica el servidor MCP
     │   └── AssistantController.java  # POST /assistant/chat (ChatClient + tools)
     └── resources/application.yml     # api-key, modelo, mcp.server, URL de product-service
@@ -179,7 +182,7 @@ assistant/
 Usuario → POST /assistant/chat → ChatClient(Claude)
                                    │  (el modelo decide llamar una tool)
                                    ▼
-                         ProductTools.listProducts()/getProduct(id)
+                         ProductTools.searchProducts()/getProduct(id)
                                    │  RestClient
                                    ▼
                          product-service (catálogo real)
@@ -203,7 +206,7 @@ assistant → ChatClient configurado con:
    └─ @Tool de ProductTools          ← se registran con .tools(productTools)
         │  (Claude decide llamar una tool)
         ▼
-   ProductTools.listProducts()/getProduct(id) → product-service (catálogo real)
+   ProductTools.searchProducts()/getProduct(id) → product-service (catálogo real)
         │  (el resultado vuelve a Claude)
         ▼
    Claude redacta la respuesta con datos reales → JSON → widget
@@ -276,7 +279,7 @@ curl -s -X POST http://localhost:8095/assistant/chat \
   -H 'Content-Type: application/json' \
   -d '{"message":"¿Qué zapatillas tienen y a qué precio? ¿Hay stock?"}'
 ```
-El modelo llamará a `listProducts()`; responderá con nombres, precios y stock **reales** del catálogo.
+El modelo llamará a `searchProducts()`; responderá con nombres, precios y stock **reales** del catálogo.
 Otros ejemplos: `"Dame el detalle del producto 1"`, `"¿Cuál es el más barato?"`.
 
 ### Verificar la fuente de verdad (sin IA)
@@ -292,7 +295,7 @@ curl -N http://localhost:8095/sse        # abre el stream SSE del servidor MCP
 ```
 Para un uso real, conéctalo desde un **cliente MCP** (p. ej. Claude Desktop, Cursor o un cliente
 `spring-ai-starter-mcp-client`) apuntando a `http://localhost:8095`; el cliente descubrirá las tools
-`listProducts` y `getProduct` y podrá invocarlas.
+`searchProducts` y `getProduct` y podrá invocarlas.
 
 ### Comprobar que arranca sin clave
 El módulo **compila y empaqueta** sin `ANTHROPIC_API_KEY` (`./mvnw -pl assistant package`), pero para
