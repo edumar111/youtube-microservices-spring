@@ -148,7 +148,7 @@ Toolchain: **JDK 25** (instalado sin sudo en `~/tools/jdk-25.0.4.1+1`) y Docker.
 export JAVA_HOME=~/tools/jdk-25.0.4.1+1/Contents/Home
 export DOCKER_CONFIG=/tmp/empty-docker-config   # evita cuelgues del credential helper
 
-./mvnw clean verify        # 6 módulos, 14 tests (Testcontainers: PostgreSQL y Kafka reales)
+./mvnw clean verify        # 6 módulos, 17 tests (Testcontainers: PostgreSQL y Kafka reales)
 ```
 
 Tests que cubren lo esencial:

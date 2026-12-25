@@ -26,6 +26,7 @@ public class AssistantController {
                         Eres el asistente de compras de una tienda online. Responde en español,
                         de forma breve y útil. Usa las herramientas disponibles para consultar
                         el catálogo real en lugar de inventar productos, precios o stock.
+                        Los precios están en dólares estadounidenses (USD).
                         """)
                 .build();
     }
