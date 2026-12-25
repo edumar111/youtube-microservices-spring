@@ -29,17 +29,18 @@ git checkout especial_ia_final                   # el proyecto al terminar
 | nuevo | `assistant/pom.xml` | 71 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantApplication.java` | 17 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantConfig.java` | 22 | 0 |
-| nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantController.java` | 48 | 0 |
+| nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantController.java` | 49 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantDisabledController.java` | 30 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/LlmToggleEnvironmentPostProcessor.java` | 26 | 0 |
-| nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/ProductTools.java` | 39 | 0 |
+| nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/ProductTools.java` | 84 | 0 |
 | nuevo | `assistant/src/main/resources/META-INF/spring.factories` | 2 | 0 |
 | nuevo | `assistant/src/main/resources/application.yml` | 39 | 0 |
+| nuevo | `assistant/src/test/java/academy/digitallab/onlinestore/assistant/ProductToolsTest.java` | 50 | 0 |
 | modificado | `auth-server/Dockerfile` | 1 | 0 |
 | modificado | `customer-service/Dockerfile` | 1 | 0 |
 | nuevo | `docker-compose.assistant.yml` | 20 | 0 |
 | modificado | `docker-compose.kong.yml` | 2 | 0 |
-| nuevo | `docs/EP15-ASISTENTE-SPRING-AI.md` | 368 | 0 |
+| nuevo | `docs/EP15-ASISTENTE-SPRING-AI.md` | 371 | 0 |
 | modificado | `kong/kong.yml` | 10 | 0 |
 | modificado | `pom.xml` | 1 | 0 |
 | modificado | `product-service/Dockerfile` | 1 | 0 |
@@ -468,6 +469,7 @@ public class AssistantController {
                         Eres el asistente de compras de una tienda online. Responde en español,
                         de forma breve y útil. Usa las herramientas disponibles para consultar
                         el catálogo real en lugar de inventar productos, precios o stock.
+                        Los precios están en dólares estadounidenses (USD).
                         """)
                 .build();
     }
@@ -568,7 +570,9 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Ep. 15 — herramientas del asistente. El LLM las invoca (function calling) para consultar
@@ -577,20 +581,63 @@ import java.util.List;
 @Component
 public class ProductTools {
 
+    private static final int MAX_RESULTS = 10;
+
     private final RestClient restClient;
 
     public ProductTools(@Value("${clients.product.url:http://localhost:8091}") String productUrl) {
         this.restClient = RestClient.builder().baseUrl(productUrl).build();
     }
 
-    /** Vista de producto que el modelo recibe como resultado de la herramienta. */
+    /** Detalle de producto que el modelo recibe como resultado de la herramienta. */
     public record ProductInfo(Long id, String name, String description, Double price, Double stock) {
     }
 
-    @Tool(description = "Lista todos los productos disponibles en el catálogo de la tienda online")
-    public List<ProductInfo> listProducts() {
-        return restClient.get().uri("/products").retrieve()
-                .body(new ParameterizedTypeReference<List<ProductInfo>>() {});
+    /** Resumen de un producto: solo lo necesario para comparar, porque cada dato gasta tokens. */
+    public record ProductSummary(Long id, String name, Double price, Double stock) {
+    }
+
+    /** {@code total} cuenta todas las coincidencias, aunque solo se devuelvan las primeras. */
+    public record SearchResult(int total, List<ProductSummary> products) {
+    }
+
+    @Tool(description = """
+            Busca productos del catálogo por tipo y precio, ordenados por precio. Devuelve como mucho 10 y el total
+            de coincidencias. Úsala para buscar, comparar o recomendar. Sin texto, busca en todo el catálogo""")
+    public SearchResult searchProducts(
+            @ToolParam(required = false, description = "Tipo de producto en inglés y singular, porque los nombres "
+                    + "del catálogo están en inglés. Ejemplos: keyboard, wireless mouse, router") String text,
+            @ToolParam(required = false, description = "Precio máximo en USD") Double maxPrice,
+            @ToolParam(required = false, description = "true para ver primero los más caros; por defecto, los más "
+                    + "baratos") Boolean mostExpensiveFirst) {
+        List<ProductInfo> catalog = restClient.get().uri("/products").retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+        return search(catalog, text, maxPrice, Boolean.TRUE.equals(mostExpensiveFirst));
+    }
+
+    /** Filtrar y ordenar es trabajo de Java: el modelo se equivoca al hacerlo con cientos de productos. */
+    static SearchResult search(List<ProductInfo> catalog, String text, Double maxPrice, boolean mostExpensiveFirst) {
+        List<String> words = text == null || text.isBlank()
+                ? List.of() : List.of(text.toLowerCase(Locale.ROOT).trim().split("\\s+"));
+        Comparator<ProductInfo> byPrice = Comparator.comparing(ProductInfo::price);
+
+        List<ProductInfo> matches = catalog.stream()
+                .filter(p -> words.stream().allMatch(whatItIs(p.name())::contains))
+                .filter(p -> maxPrice == null || p.price() <= maxPrice)
+                .sorted(mostExpensiveFirst ? byPrice.reversed() : byPrice)
+                .toList();
+        return new SearchResult(matches.size(), matches.stream()
+                .limit(MAX_RESULTS)
+                .map(p -> new ProductSummary(p.id(), p.name(), p.price(), p.stock()))
+                .toList());
+    }
+
+    /**
+     * Los nombres dicen primero qué es el producto y después con qué funciona: "USB Hub Compatible for PC,
+     * Keyboard" es un hub, no un teclado. Se busca solo en la primera parte.
+     */
+    private static String whatItIs(String name) {
+        return name.toLowerCase(Locale.ROOT).split("\\b(for|compatible|suitable)\\b", 2)[0];
     }
 
     @Tool(description = "Obtiene el detalle de un producto por su identificador")
@@ -651,6 +698,61 @@ management:
         enabled: true
 ````
 
+### `assistant/src/test/java/academy/digitallab/onlinestore/assistant/ProductToolsTest.java`
+
+````java
+package academy.digitallab.onlinestore.assistant;
+
+import academy.digitallab.onlinestore.assistant.ProductTools.ProductInfo;
+import academy.digitallab.onlinestore.assistant.ProductTools.ProductSummary;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.stream.LongStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** La búsqueda que usa el asistente, con nombres reales del catálogo. */
+class ProductToolsTest {
+
+    private final List<ProductInfo> catalog = List.of(
+            product(200, "Punk Typewriter Mechanical Gaming Keyboard, 104-Key Wired", 7.37),
+            product(175, "Aesthetic And Practical Gaming Keyboard, Layout for Smooth Operation", 5.15),
+            product(241, "5-Port USB 3.0 Hub Compatible for /PC/Laptop, Keyboard, Mouse", 3.41),
+            product(196, "Wired Keyboard And Mouse Set", 5.5));
+
+    @Test
+    void sortsByPriceAndIgnoresProductsThatAreOnlyCompatible() {
+        assertThat(ids(ProductTools.search(catalog, "Keyboard", null, false))).containsExactly(175L, 196L, 200L);
+        assertThat(ids(ProductTools.search(catalog, "keyboard", null, true))).containsExactly(200L, 196L, 175L);
+    }
+
+    @Test
+    void filtersByAllTheWordsAndByMaxPrice() {
+        assertThat(ids(ProductTools.search(catalog, "gaming keyboard", 6.0, false))).containsExactly(175L);
+        assertThat(ids(ProductTools.search(catalog, "printer", null, false))).isEmpty();
+    }
+
+    @Test
+    void returnsAtMostTenProductsAndTheTotal() {
+        List<ProductInfo> many = LongStream.rangeClosed(1, 25).mapToObj(i -> product(i, "Mouse " + i, i)).toList();
+
+        ProductTools.SearchResult result = ProductTools.search(many, null, null, false);
+
+        assertThat(result.total()).isEqualTo(25);
+        assertThat(result.products()).hasSize(10);
+    }
+
+    private static ProductInfo product(long id, String name, double price) {
+        return new ProductInfo(id, name, name, price, 1.0);
+    }
+
+    private static List<Long> ids(ProductTools.SearchResult result) {
+        return result.products().stream().map(ProductSummary::id).toList();
+    }
+}
+````
+
 ### `docker-compose.assistant.yml`
 
 ````yaml
@@ -678,7 +780,7 @@ services:
 
 ### `docs/EP15-ASISTENTE-SPRING-AI.md`
 
-Tiene 368 líneas. Para verlo completo:
+Tiene 371 líneas. Para verlo completo:
 
 ```bash
 git show especial_ia_final:docs/EP15-ASISTENTE-SPRING-AI.md
@@ -696,3 +798,6 @@ docker compose -f docker-compose.all.yml -f docker-compose.assistant.yml down -v
 
 Resultado esperado: con `LLM_ENABLED=false`, el aviso de que el asistente está desactivado. Con `LLM_ENABLED=true` y una
 `ANTHROPIC_API_KEY` válida, una respuesta con productos del catálogo.
+
+Pregunta también por «los tres teclados más baratos». El modelo no recorre el catálogo: llama a `searchProducts`, que
+filtra y ordena en Java y devuelve 10 productos como mucho. Los tests pasan de 14 a 17.
