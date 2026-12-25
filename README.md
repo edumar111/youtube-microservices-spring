@@ -7,7 +7,7 @@ y un **frontend Angular**.
 - **Backend (este repo):** https://github.com/edumar111/youtube-microservices-spring
 - **Frontend (Angular):** https://github.com/edumar111/youtube-frontend-angular
 
-**Stack:** Java 25 · Spring Boot 4.0.x · Maven · PostgreSQL · Docker/Compose · Testcontainers ·
+**Stack:** Java 25 · Spring Boot 4.2.x · Maven · PostgreSQL · Docker/Compose · Testcontainers ·
 Resilience4j · Kong · OpenTelemetry (Jaeger) · Spring Authorization Server · Kafka (Saga/Outbox) ·
 Prometheus/Grafana · Spring AI (Claude + MCP) · Angular 22.
 
@@ -122,7 +122,39 @@ Cada microservicio usa **arquitectura hexagonal**: `domain` (modelos, puertos, c
 | assistant | 8095 | Asistente IA (Spring AI, opcional) |
 
 ## 🌿 Ramas por episodio
-`main` es el estado más avanzado. Hay una rama por episodio: `01-multimodulo` … `15-spring-ai` y `16-frontend`.
+Cada video con código tiene dos ramas: `_base`, el proyecto al empezar, y `_final`, al terminar. Las dos traen
+`AYUDA_EPISODIO.md`, con todo el código que cambia y cómo probarlo.
+
+```bash
+git checkout t2_episodio_03_base
+git diff t2_episodio_03_base..t2_episodio_03_final
+```
+
+| Video | Tema | Rama base | Rama final |
+|---|---|---|---|
+| T1 · 2 | Tu primer microservicio en 10 minutos | `t1_episodio_02_base` | `t1_episodio_02_final` |
+| T1 · 4 | Arquitectura hexagonal | `t1_episodio_04_base` | `t1_episodio_04_final` |
+| T1 · 5 | De uno a tres servicios: Customer y Shopping | `t1_episodio_05_base` | `t1_episodio_05_final` |
+| T1 · 6 | Docker y Compose | `t1_episodio_06_base` | `t1_episodio_06_final` |
+| T1 · 7 | Testcontainers | `t1_episodio_07_base` | `t1_episodio_07_final` |
+| T1 · 8 | Configuración sin dolor | `t1_episodio_08_base` | `t1_episodio_08_final` |
+| T1 · 9 | Virtual threads | `t1_episodio_09_base` | `t1_episodio_09_final` |
+| T1 · 10 | GraalVM (lateral) | `t1_episodio_10_base` | `t1_episodio_10_final` |
+| T2 · 1 | Adiós Feign, adiós Eureka | `t2_episodio_01_base` | `t2_episodio_01_final` |
+| T2 · 2 | Retry | `t2_episodio_02_base` | `t2_episodio_02_final` |
+| T2 · 3 | Resilience4j | `t2_episodio_03_base` | `t2_episodio_03_final` |
+| T2 · 4 | Kong | `t2_episodio_04_base` | `t2_episodio_04_final` |
+| T2 · 5 | OpenTelemetry | `t2_episodio_05_base` | `t2_episodio_05_final` |
+| T2 · 6 | Seguridad con OAuth2 y JWT | `t2_episodio_06_base` | `t2_episodio_06_final` |
+| T2 · 7 | Kafka, Saga y Outbox | `t2_episodio_07_base` | `t2_episodio_07_final` |
+| T2 · 8 | Métricas y alertas | `t2_episodio_08_base` | `t2_episodio_08_final` |
+| T2 · 9 | Todo el sistema con un comando | `t2_episodio_09_base` | `t2_episodio_09_final` |
+| T2 · 10 | El cobro duplicado (PAY-017) (lateral) | `t2_episodio_10_base` | `t2_episodio_10_final` |
+| Especial | Asistente de compras con Spring AI | `especial_ia_base` | `especial_ia_final` |
+
+Las ramas laterales no forman parte de la línea principal: su código no está en `main` ni en los episodios siguientes.
+
+Las ramas antiguas (`01-multimodulo` … `16-frontend`) se conservan con la numeración original del curso.
 
 ## 📚 Documentación
 Ver la carpeta [`docs/`](docs/):

@@ -110,7 +110,13 @@ entre servicios por DNS, y factura enriquecida con cliente + productos (fix conf
 
 ---
 
-## 5. Ramas (una por episodio)
+## 5. Ramas
+
+Los videos usan las ramas `tX_episodio_NN_base` y `tX_episodio_NN_final`. La tabla completa está en el
+[README](../README.md#-ramas-por-episodio) y las pruebas de cada una, en [VERIFICACION-RAMAS.md](VERIFICACION-RAMAS.md).
+Las ayudas se generan con `scripts/episodios/generar_ayuda.sh` a partir de `scripts/episodios/notas/`.
+
+### Ramas antiguas (una por episodio)
 
 `main` contiene el estado más avanzado. Ramas: `01-multimodulo` · `02-hexagonal` · `03-docker` ·
 `04-compose` · `05-testcontainers` · `06-config` · `07-comunicacion` · `08-resilience4j` · `09-kong` ·
@@ -142,7 +148,7 @@ Toolchain: **JDK 25** (instalado sin sudo en `~/tools/jdk-25.0.4.1+1`) y Docker.
 export JAVA_HOME=~/tools/jdk-25.0.4.1+1/Contents/Home
 export DOCKER_CONFIG=/tmp/empty-docker-config   # evita cuelgues del credential helper
 
-./mvnw clean verify        # 6 módulos, 15 tests (Testcontainers: PostgreSQL y Kafka reales)
+./mvnw clean verify        # 6 módulos, 14 tests (Testcontainers: PostgreSQL y Kafka reales)
 ```
 
 Tests que cubren lo esencial:

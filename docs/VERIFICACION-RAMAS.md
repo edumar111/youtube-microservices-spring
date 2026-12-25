@@ -31,6 +31,7 @@ Hecha el 25 de diciembre de 2026 con GraalVM 25.0.5.1 y Docker 29.8.2, en macOS 
 
 Las ramas de T1 · 2, 4, 5 y 6 compilan, pero todavía no tienen tests: llegan en T1 · 7.
 
-**Invariante:** sin `AYUDA_EPISODIO.md`, el árbol de `especial_ia_final` es idéntico al de `main` (`git diff main especial_ia_final --stat`).
+**Invariante:** sin `AYUDA_EPISODIO.md`, el código de `especial_ia_final` es idéntico al de `main`. Solo difieren `README.md`, `docs/` y `scripts/episodios/`,
+que documentan las ramas (`git diff --stat main especial_ia_final`).
 
 **Sin probar:** el asistente con un modelo real (`LLM_ENABLED=true`), porque necesita una clave de Anthropic.

@@ -128,7 +128,7 @@ Enfoque **test-after / test por episodio** (no TDD):
 3. Ejecutar `./mvnw verify`; corregir hasta dejar todo en verde.
 4. Commit del episodio.
 
-Resultado: **15 tests** en verde cubriendo persistencia real, seguridad, resiliencia y la saga con
+Resultado: **14 tests** en verde cubriendo persistencia real, seguridad, resiliencia y la saga con
 Kafka. Es una base de pruebas sólida, aunque el **flujo de trabajo no fue TDD**.
 
 ---
