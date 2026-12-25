@@ -26,11 +26,19 @@ clients:
   customer:
     url: ${CLIENTS_CUSTOMER_URL:http://localhost:8092}
 
+# Ep. 8 — Resilience4j: retry de las llamadas a product-service.
+resilience4j:
+  retry:
+    instances:
+      productClient:
+        max-attempts: 3
+        wait-duration: 300ms
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,retries,retryevents
   endpoint:
     health:
       probes:
