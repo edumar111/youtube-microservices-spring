@@ -26,6 +26,7 @@ Hecha el 25 de diciembre de 2026 con GraalVM 25.0.5.1 y Docker 29.8.2, en macOS 
 | `t2_episodio_07_final` | `be2d401` | 12 | Factura `CONFIRMED` con stock y `CANCELLED` sin él | Pasa |
 | `t2_episodio_08_final` | `658f2c2` | 12 | Prometheus lee 3 de 3 servicios y Grafana responde | Pasa |
 | `t2_episodio_09_final` | `acaea80` | 14 | 593 productos sin token, login propio y CORS | Pasa |
+| `t2_episodio_10_final` | `d41ceb9` | 23 | Respuesta perdida: 2 cobros sin clave y 1 con ella; `UNKNOWN` reconciliado a `APPROVED` | Pasa |
 | `especial_ia_final` | `61e14d5` | 14 | Chat por Kong con el LLM desactivado | Pasa |
 
 Las ramas de T1 · 2, 4, 5 y 6 compilan, pero todavía no tienen tests: llegan en T1 · 7.
