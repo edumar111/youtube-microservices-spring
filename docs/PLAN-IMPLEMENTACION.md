@@ -18,8 +18,8 @@ las decisiones del curso 2026.
 **`youtube-microservices-spring`**, cumpliendo el temario 2026 y las decisiones canónicas del README §5
 (sin Kubernetes, sin Eureka, sin Config Server, sin Keycloak, con Kong).
 
-**Versiones verificadas (sept 2026):** Java **25** (LTS) · Spring Boot **4.0.8** · Spring Cloud
-2025.1.x "Oakwood" (no necesaria al final) · Spring AI **2.0.1**.
+**Versiones verificadas (dic 2026):** Java **25** (LTS) · Spring Boot **4.2.1** · Spring Cloud
+2025.1.x "Oakwood" (no necesaria al final) · Spring AI **2.1.1**.
 
 **Bugs del curso viejo corregidos:**
 - `InvoiceServiceImpl.getInvoice()` usaba `item.getId()` → ahora usa `item.getProductId()`.
@@ -72,7 +72,7 @@ acoplar JPA con el dominio). Inyección por constructor, records y virtual threa
 
 ## 3. Fase A — Núcleo (ep. 1–7)
 
-- **Ep. 1 — Multimódulo:** POM padre (`spring-boot-starter-parent:4.0.8`, `java.version=25`), Maven Wrapper 3.9.9.
+- **Ep. 1 — Multimódulo:** POM padre (`spring-boot-starter-parent:4.2.1`, `java.version=25`), Maven Wrapper 3.9.9.
 - **Ep. 2 — Hexagonal:** product/customer/shopping con dominio aislado, entidad JPA aparte, records.
 - **Ep. 3–4 — Docker/Compose:** Dockerfile multi-stage (JDK 25 → JRE) por servicio; `docker-compose.yml`
   con PostgreSQL (una BD por servicio, `docker/init-databases.sql`), healthchecks y variables de entorno.
@@ -182,6 +182,6 @@ export ANTHROPIC_API_KEY=sk-ant-...
 
 ## 9. Stack
 
-Java 25 · Spring Boot 4.0.8 · Maven (multimódulo) · PostgreSQL · Docker / Compose · Testcontainers ·
+Java 25 · Spring Boot 4.2.1 · Maven (multimódulo) · PostgreSQL · Docker / Compose · Testcontainers ·
 arquitectura hexagonal · Resilience4j · Kong · OpenTelemetry (Jaeger) · Spring Authorization Server ·
 Kafka (Saga + Outbox) · Prometheus / Grafana · Spring AI (Claude + MCP).

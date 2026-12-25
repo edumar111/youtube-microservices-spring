@@ -164,7 +164,7 @@ documenta así de forma transparente.
 ### Archivos del módulo `assistant/`
 ```
 assistant/
-├── pom.xml                         # spring-ai-bom 2.0.1 + starter-model-anthropic + starter-mcp-server-webmvc
+├── pom.xml                         # spring-ai-bom 2.1.1 + starter-model-anthropic + starter-mcp-server-webmvc
 └── src/main/
     ├── java/.../assistant/
     │   ├── AssistantApplication.java

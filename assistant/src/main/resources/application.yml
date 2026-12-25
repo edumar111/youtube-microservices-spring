@@ -8,9 +8,8 @@ spring:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:}
       chat:
-        options:
-          # Modelo LLM. Por defecto Haiku (el más económico). Cambia con LLM_MODEL.
-          model: ${LLM_MODEL:claude-haiku-4-5}
+        # Modelo LLM. Por defecto Haiku (el más económico). Cambia con LLM_MODEL.
+        model: ${LLM_MODEL:claude-haiku-4-5}
     # Expone las @Tool como herramientas de un servidor MCP
     mcp:
       server:
