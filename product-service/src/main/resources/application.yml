@@ -21,6 +21,16 @@ server:
   port: 8091
 
 management:
+  # Ep. 10: tracing distribuido
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          # OTEL_EXPORTER_OTLP_ENDPOINT es la URL base del colector (estándar de OpenTelemetry)
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
   endpoints:
     web:
       exposure:

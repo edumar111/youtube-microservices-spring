@@ -2,6 +2,7 @@ package academy.digitallab.onlinestore.shopping.infrastructure.config;
 
 import academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.client.CustomerHttpClient;
 import academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.client.ProductHttpClient;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,6 +30,13 @@ public class HttpClientConfig {
     @Value("${clients.timeout.read-ms:2000}")
     private long readTimeoutMs;
 
+    /** Ep. 10 — con él, RestClient crea un span por llamada y propaga la cabecera traceparent. */
+    private final ObservationRegistry observationRegistry;
+
+    public HttpClientConfig(ObservationRegistry observationRegistry) {
+        this.observationRegistry = observationRegistry;
+    }
+
     private <T> T createClient(String baseUrl, Class<T> clientType) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofMillis(connectTimeoutMs));
@@ -37,6 +45,7 @@ public class HttpClientConfig {
         RestClient restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
+                .observationRegistry(observationRegistry)
                 .build();
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
                 .build()
