@@ -24,6 +24,7 @@
         <module>product-service</module>
         <module>customer-service</module>
         <module>shopping-service</module>
+        <module>assistant</module>
     </modules>
 
     <properties>
