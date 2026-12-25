@@ -30,3 +30,14 @@ management:
     health:
       probes:
         enabled: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: jdbc:postgresql://postgres:5432/productdb
+    username: store
+    password: store
+    driver-class-name: org.postgresql.Driver
