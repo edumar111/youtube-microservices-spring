@@ -23,8 +23,10 @@ public class SecurityConfig {
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))  // la consola H2 usa frames
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**").permitAll()
+                        .requestMatchers("/h2-console/**").permitAll()  // solo existe en el perfil local
                         // El ajuste de stock (aunque sea GET) requiere autenticación.
                         .requestMatchers(HttpMethod.GET, "/products/*/stock").authenticated()
                         // Catálogo público: navegar y buscar sin sesión.

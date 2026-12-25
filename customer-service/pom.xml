@@ -34,6 +34,11 @@
         </dependency>
 
 <!-- Ep. 10: Tracing distribuido con Micrometer + OpenTelemetry (OTLP) -->
+        <!-- Boot 4 separó la autoconfiguración de tracing en su propio módulo: sin él no se exporta nada -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-micrometer-tracing-opentelemetry</artifactId>
+        </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-tracing-bridge-otel</artifactId>
@@ -53,6 +58,12 @@
         </dependency>        <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <!-- Consola web de H2: en Boot 4 vive en su propio módulo -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-h2console</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
