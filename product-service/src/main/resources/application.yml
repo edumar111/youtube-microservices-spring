@@ -1,6 +1,10 @@
 spring:
   application:
     name: product-service
+  # Java 25: virtual threads para el servidor web
+  threads:
+    virtual:
+      enabled: true
   # Perfil por defecto: local (H2). En Docker se activa 'postgres' vía SPRING_PROFILES_ACTIVE
   profiles:
     active: local

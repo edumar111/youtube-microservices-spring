@@ -1,6 +1,9 @@
 spring:
   application:
     name: shopping-service
+  threads:
+    virtual:
+      enabled: true
   profiles:
     active: local
   jpa:

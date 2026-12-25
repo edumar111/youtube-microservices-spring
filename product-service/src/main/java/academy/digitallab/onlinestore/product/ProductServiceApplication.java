@@ -8,7 +8,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *
  * <p>Arquitectura hexagonal: el dominio (modelos, puertos y casos de uso) no conoce
  * Spring ni JPA. La infraestructura provee los adaptadores REST (entrada) y de
- * persistencia (salida).
+ * persistencia (salida). Virtual threads habilitados vía {@code spring.threads.virtual.enabled}.
  */
 @SpringBootApplication
 public class ProductServiceApplication {
