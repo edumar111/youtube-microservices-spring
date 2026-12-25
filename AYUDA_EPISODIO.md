@@ -31,7 +31,7 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
 | modificado | `customer-service/pom.xml` | 4 | 0 |
 | nuevo | `customer-service/src/main/java/academy/digitallab/onlinestore/customer/infrastructure/config/SecurityConfig.java` | 29 | 0 |
 | modificado | `customer-service/src/main/resources/application.yml` | 6 | 0 |
-| modificado | `docker-compose.yml` | 25 | 2 |
+| modificado | `docker-compose.yml` | 26 | 2 |
 | modificado | `pom.xml` | 1 | 0 |
 | modificado | `product-service/Dockerfile` | 1 | 0 |
 | modificado | `product-service/pom.xml` | 15 | 1 |
@@ -108,7 +108,7 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
  services:
  
    postgres:
-@@ -19,6 +21,18 @@ services:
+@@ -19,6 +21,19 @@ services:
        timeout: 3s
        retries: 10
  
@@ -119,7 +119,8 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
 +    ports:
 +      - "9000:9000"
 +    healthcheck:
-+      test: ["CMD-SHELL", "wget -qO- http://localhost:9000/oauth2/jwks || exit 1"]
++      # La imagen JRE no trae curl ni wget: bash abre la conexión y comprueba que responde 200
++      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /oauth2/jwks HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200'"]
 +      interval: 10s
 +      timeout: 5s
 +      retries: 10
@@ -127,7 +128,7 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
    product-service:
      build:
        context: .
-@@ -28,11 +42,14 @@ services:
+@@ -28,11 +43,14 @@ services:
        SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/productdb
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
@@ -142,7 +143,7 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
  
    customer-service:
      build:
-@@ -43,11 +60,14 @@ services:
+@@ -43,11 +61,14 @@ services:
        SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/customerdb
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
@@ -157,7 +158,7 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
  
    shopping-service:
      build:
-@@ -58,6 +78,7 @@ services:
+@@ -58,6 +79,7 @@ services:
        SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/shoppingdb
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
@@ -165,7 +166,7 @@ git checkout t2_episodio_06_final                   # el proyecto al terminar
        # Descubrimiento por DNS de Docker: nombres de servicio como host
        CLIENTS_PRODUCT_URL: http://product-service:8091
        CLIENTS_CUSTOMER_URL: http://customer-service:8092
-@@ -66,6 +87,8 @@ services:
+@@ -66,6 +88,8 @@ services:
      depends_on:
        postgres:
          condition: service_healthy
