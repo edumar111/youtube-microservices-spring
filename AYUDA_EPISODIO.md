@@ -297,7 +297,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `docker-compose.yml`
 
 ````diff
-@@ -56,7 +56,8 @@ services:
+@@ -57,7 +57,8 @@ services:
        context: .
        dockerfile: product-service/Dockerfile
      environment:
