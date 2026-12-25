@@ -27,11 +27,9 @@ Hecha el 25 de diciembre de 2026 con GraalVM 25.0.5.1 y Docker 29.8.2, en macOS 
 | `t2_episodio_08_final` | `658f2c2` | 12 | Prometheus lee 3 de 3 servicios y Grafana responde | Pasa |
 | `t2_episodio_09_final` | `acaea80` | 14 | 593 productos sin token, login propio y CORS | Pasa |
 | `t2_episodio_10_final` | `d41ceb9` | 23 | Respuesta perdida: 2 cobros sin clave y 1 con ella; `UNKNOWN` reconciliado a `APPROVED` | Pasa |
-| `especial_ia_final` | `61e14d5` | 14 | Chat por Kong con el LLM desactivado | Pasa |
+| `especial_ia_final` | `5d74792` | 17 | Chat por Kong con el LLM desactivado; con `claude-haiku-4-5`, 4 respuestas iguales al catálogo | Pasa |
 
 Las ramas de T1 · 2, 4, 5 y 6 compilan, pero todavía no tienen tests: llegan en T1 · 7.
 
 **Invariante:** sin `AYUDA_EPISODIO.md`, el código de `especial_ia_final` es idéntico al de `main`. Solo difieren `README.md`, `docs/` y `scripts/episodios/`,
 que documentan las ramas (`git diff --stat main especial_ia_final`).
-
-**Sin probar:** el asistente con un modelo real (`LLM_ENABLED=true`), porque necesita una clave de Anthropic.
