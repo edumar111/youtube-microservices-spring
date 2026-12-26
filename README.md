@@ -99,10 +99,53 @@ export JAVA_HOME=<ruta-a-tu-JDK-25>
 ./mvnw clean verify        # 6 módulos, tests de integración con Testcontainers (requiere Docker)
 ```
 
-## Ejecutar un servicio en local (sin Docker, perfil H2)
+## Ejecutar un solo servicio o todo el backend
+Desde la raíz del repo:
 ```bash
-./mvnw -pl product-service spring-boot:run     # H2 en memoria, sin dependencias
+./mvnw -pl product-service spring-boot:run   # ejecuta un solo servicio (H2 en memoria)
+make up                                      # levanta el backend con Docker, sin el asistente
 ```
+
+## Modo desarrollo: infraestructura en Docker, servicios en local
+`docker-compose.dev.yml` levanta PostgreSQL, Kafka, Kong, Jaeger, Prometheus y Grafana. Los microservicios se
+ejecutan en tu máquina, desde el IDE o con `./mvnw`.
+
+**1) Infraestructura**
+```bash
+make dev
+# o solo lo mínimo:
+docker compose -f docker-compose.dev.yml up -d postgres kafka
+```
+
+**2) Servicios**, cada uno en su terminal y en este orden:
+```bash
+# auth-server (9000)
+./mvnw -pl auth-server spring-boot:run
+
+# product-service (8091), con el catálogo real
+SPRING_PROFILES_ACTIVE=postgres,docker APP_SAGA_ENABLED=true ./mvnw -pl product-service spring-boot:run
+
+# customer-service (8092)
+SPRING_PROFILES_ACTIVE=postgres ./mvnw -pl customer-service spring-boot:run
+
+# shopping-service (8093)
+SPRING_PROFILES_ACTIVE=postgres APP_SAGA_ENABLED=true ./mvnw -pl shopping-service spring-boot:run
+
+# assistant (8095), opcional
+./mvnw -pl assistant spring-boot:run
+```
+Sin esas variables, los servicios usan H2 en memoria y la saga de Kafka queda desactivada. En IntelliJ se definen en
+*Run Configuration → Environment variables*.
+
+**3) Comprobar y apagar**
+```bash
+curl localhost:8091/actuator/health    # directo al servicio
+curl localhost:8000/products           # a través de Kong
+make dev-down                          # conserva los datos de PostgreSQL
+```
+
+> No combines `make dev` con `make up`: usan los mismos puertos y comparten el volumen de PostgreSQL
+> (`make down` borra esos datos).
 
 ---
 

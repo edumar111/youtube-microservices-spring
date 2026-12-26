@@ -1,0 +1,35 @@
+# Modo desarrollo: solo la infraestructura en Docker; los microservicios corren en el host
+# (IDE o ./mvnw):
+#   docker compose -f docker-compose.dev.yml up -d      (o: make dev)
+# No usar a la vez que docker-compose.all.yml: comparten puertos y el volumen de PostgreSQL.
+services:
+  postgres:
+    extends: { file: docker-compose.yml, service: postgres }
+
+  kafka:
+    extends: { file: docker-compose.yml, service: kafka }
+    environment:
+      # Los servicios corren en el host: Kafka debe anunciarse como localhost
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+
+  jaeger:
+    extends: { file: docker-compose.observability.yml, service: jaeger }
+
+  prometheus:
+    extends: { file: docker-compose.observability.yml, service: prometheus }
+    extra_hosts: &host
+      - "product-service:host-gateway"
+      - "customer-service:host-gateway"
+      - "shopping-service:host-gateway"
+      - "assistant:host-gateway"
+
+  grafana:
+    extends: { file: docker-compose.observability.yml, service: grafana }
+
+  kong:
+    extends: { file: docker-compose.kong.yml, service: kong }
+    depends_on: !reset []
+    extra_hosts: *host
+
+volumes:
+  pgdata:

@@ -1,7 +1,8 @@
 # Atajos del curso (ep. 14). Requiere Docker y JDK 25 (para build/test).
 COMPOSE_ALL = docker compose -f docker-compose.all.yml
+COMPOSE_DEV = docker compose -f docker-compose.dev.yml
 
-.PHONY: build test up down logs ps token
+.PHONY: build test up down logs ps token dev dev-down
 
 ## Compila y corre los tests (Testcontainers, requiere Docker)
 build:
@@ -16,6 +17,14 @@ up:
 
 down:
 	$(COMPOSE_ALL) down -v
+
+## Modo desarrollo: solo la infraestructura (los servicios se ejecutan en el host)
+dev:
+	$(COMPOSE_DEV) up -d
+
+## Apaga la infraestructura de desarrollo (conserva los datos de PostgreSQL)
+dev-down:
+	$(COMPOSE_DEV) down
 
 logs:
 	$(COMPOSE_ALL) logs -f
