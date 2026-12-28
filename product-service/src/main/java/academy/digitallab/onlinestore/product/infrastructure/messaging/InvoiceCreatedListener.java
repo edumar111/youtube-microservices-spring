@@ -1,5 +1,6 @@
 package academy.digitallab.onlinestore.product.infrastructure.messaging;
 
+import academy.digitallab.onlinestore.product.domain.model.StockItem;
 import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
 import academy.digitallab.onlinestore.product.infrastructure.messaging.SagaEvents.InvoiceCreatedEvent;
 import academy.digitallab.onlinestore.product.infrastructure.messaging.SagaEvents.StockProcessedEvent;
@@ -14,8 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Ep. 12 — participante de la saga en product-service: al recibir InvoiceCreated descuenta
- * el stock de cada ítem y publica el resultado (StockProcessed) para que shopping confirme
- * o compense la factura.
+ * el stock de todos los ítems, o de ninguno si alguno falla, y publica el resultado
+ * (StockProcessed) para que shopping confirme o compense la factura.
  */
 @Component
 @ConditionalOnProperty(prefix = "app.saga", name = "enabled", havingValue = "true")
@@ -43,9 +44,9 @@ public class InvoiceCreatedListener {
         InvoiceCreatedEvent event = objectMapper.readValue(message, InvoiceCreatedEvent.class);
         StockProcessedEvent result;
         try {
-            for (InvoiceCreatedEvent.Item item : event.items()) {
-                productUseCase.updateStock(item.productId(), item.quantity());
-            }
+            productUseCase.updateStock(event.items().stream()
+                    .map(item -> new StockItem(item.productId(), item.quantity()))
+                    .toList());
             result = new StockProcessedEvent(event.invoiceId(), true, null);
             log.info("Saga: stock descontado para factura {}", event.invoiceId());
         } catch (Exception ex) {

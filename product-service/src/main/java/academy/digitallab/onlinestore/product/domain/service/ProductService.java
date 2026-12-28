@@ -3,6 +3,7 @@ package academy.digitallab.onlinestore.product.domain.service;
 import academy.digitallab.onlinestore.product.domain.exception.InsufficientStockException;
 import academy.digitallab.onlinestore.product.domain.exception.NotFoundException;
 import academy.digitallab.onlinestore.product.domain.model.Product;
+import academy.digitallab.onlinestore.product.domain.model.StockItem;
 import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
 import academy.digitallab.onlinestore.product.domain.port.out.CategoryRepositoryPort;
 import academy.digitallab.onlinestore.product.domain.port.out.ProductRepositoryPort;
@@ -101,5 +102,12 @@ public class ProductService implements ProductUseCase {
                     "Insufficient stock for product " + id + ": have " + current.stock() + ", requested " + quantity);
         }
         return productRepository.save(current.withStock(newStock));
+    }
+
+    @Override
+    @Transactional
+    public void updateStock(List<StockItem> items) {
+        // Una sola transacción: si un ítem falla, se deshacen los descuentos anteriores.
+        items.forEach(item -> updateStock(item.productId(), item.quantity()));
     }
 }
