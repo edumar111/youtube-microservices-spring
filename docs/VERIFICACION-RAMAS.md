@@ -49,3 +49,18 @@ en el 19000. No se repitieron los tests ni el humo completo, porque solo cambia 
 | `t2_episodio_09_final` | `b4b9cee` | `healthy` |
 | `t2_episodio_10_final` | `bcf42bd` | `healthy` |
 | `especial_ia_final` | `3301687` | `healthy` |
+
+## Arreglo posterior: descuento de stock en una sola transacción
+
+Hecho el 28 de diciembre de 2026. Si fallaba un ítem de la factura, el stock de los anteriores ya se había descontado y no
+se devolvía. Ahora se descuentan todos los ítems o ninguno, y `ProductSagaKafkaTest` lo comprueba. El arreglo está también
+en las ramas base de T2 · 8, 9, 10 y del Especial, que tienen el mismo código que la final anterior. Se repitió
+`./mvnw clean verify` en cada rama final, pero no el humo con Compose.
+
+| Rama final | Commit del arreglo | Tests | Resultado |
+| --- | --- | ---: | --- |
+| `t2_episodio_07_final` | `362c465` | 13 | Pasa |
+| `t2_episodio_08_final` | `8fcf85f` | 13 | Pasa |
+| `t2_episodio_09_final` | `abf31b9` | 15 | Pasa |
+| `t2_episodio_10_final` | `f7f4ae7` | 24 | Pasa |
+| `especial_ia_final` | `9a71485` | 18 | Pasa |

@@ -68,4 +68,31 @@ class ProductSagaKafkaTest {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
                 assertThat(productUseCase.findById(1L).stock()).isEqualTo(stockBefore - 2.0));
     }
+
+    @Test
+    void failedInvoiceDoesNotDiscountAnyItem() throws Exception {
+        double firstBefore = productUseCase.findById(1L).stock();
+        double secondBefore = productUseCase.findById(2L).stock();
+        double thirdBefore = productUseCase.findById(3L).stock();
+
+        // El primer ítem tiene stock; el segundo, no.
+        Map<String, Object> failing = Map.of(
+                "invoiceId", 2,
+                "customerId", 1,
+                "items", List.of(
+                        Map.of("productId", 1, "quantity", 1.0),
+                        Map.of("productId", 2, "quantity", 9999.0)));
+        // Misma clave => misma partición: cuando este se procesa, el anterior ya terminó.
+        Map<String, Object> valid = Map.of(
+                "invoiceId", 3,
+                "customerId", 1,
+                "items", List.of(Map.of("productId", 3, "quantity", 1.0)));
+        kafkaTemplate.send("invoice-created", "2", objectMapper.writeValueAsString(failing));
+        kafkaTemplate.send("invoice-created", "2", objectMapper.writeValueAsString(valid));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(productUseCase.findById(3L).stock()).isEqualTo(thirdBefore - 1.0));
+        assertThat(productUseCase.findById(1L).stock()).isEqualTo(firstBefore);
+        assertThat(productUseCase.findById(2L).stock()).isEqualTo(secondBefore);
+    }
 }
