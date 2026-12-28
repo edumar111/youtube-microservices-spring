@@ -385,7 +385,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java`
 
 ````diff
-@@ -64,6 +64,7 @@ public class ProductService implements ProductUseCase {
+@@ -65,6 +65,7 @@ public class ProductService implements ProductUseCase {
                  product.price(),
                  "CREATED",
                  LocalDate.now(),
@@ -393,7 +393,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
                  product.category());
          return productRepository.save(toCreate);
      }
-@@ -80,6 +81,7 @@ public class ProductService implements ProductUseCase {
+@@ -81,6 +82,7 @@ public class ProductService implements ProductUseCase {
                  changes.price() != null ? changes.price() : current.price(),
                  current.status(),
                  current.createdAt(),
