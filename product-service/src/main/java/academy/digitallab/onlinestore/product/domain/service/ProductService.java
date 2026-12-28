@@ -4,14 +4,19 @@ import academy.digitallab.onlinestore.product.domain.exception.InsufficientStock
 import academy.digitallab.onlinestore.product.domain.exception.NotFoundException;
 import academy.digitallab.onlinestore.product.domain.model.Product;
 import academy.digitallab.onlinestore.product.domain.model.StockItem;
+import academy.digitallab.onlinestore.product.domain.model.StockResult;
 import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
 import academy.digitallab.onlinestore.product.domain.port.out.CategoryRepositoryPort;
+import academy.digitallab.onlinestore.product.domain.port.out.ProcessedEventPort;
 import academy.digitallab.onlinestore.product.domain.port.out.ProductRepositoryPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * Implementación de los casos de uso de producto. Contiene la lógica de negocio
@@ -22,11 +27,14 @@ public class ProductService implements ProductUseCase {
 
     private final ProductRepositoryPort productRepository;
     private final CategoryRepositoryPort categoryRepository;
+    private final ProcessedEventPort processedEvents;
 
     public ProductService(ProductRepositoryPort productRepository,
-                          CategoryRepositoryPort categoryRepository) {
+                          CategoryRepositoryPort categoryRepository,
+                          ProcessedEventPort processedEvents) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.processedEvents = processedEvents;
     }
 
     @Override
@@ -97,19 +105,44 @@ public class ProductService implements ProductUseCase {
     @Override
     @Transactional
     public Product updateStock(Long id, Double quantity) {
-        Product current = findById(id);
-        double newStock = current.stock() - quantity;
-        if (newStock < 0) {
-            throw new InsufficientStockException(
-                    "Insufficient stock for product " + id + ": have " + current.stock() + ", requested " + quantity);
-        }
-        return productRepository.save(current.withStock(newStock));
+        return productRepository.save(withDiscount(findById(id), quantity));
     }
 
     @Override
     @Transactional
-    public void updateStock(List<StockItem> items) {
-        // Una sola transacción: si un ítem falla, se deshacen los descuentos anteriores.
-        items.forEach(item -> updateStock(item.productId(), item.quantity()));
+    public StockResult discountStock(String eventId, List<StockItem> items) {
+        Optional<StockResult> previous = processedEvents.findResult(eventId);
+        if (previous.isPresent()) {
+            return previous.get();
+        }
+        StockResult result = discountAll(items);
+        // En la misma transacción que el descuento: se guardan los dos o ninguno.
+        processedEvents.save(eventId, result);
+        return result;
+    }
+
+    /** Comprueba todos los ítems antes de guardar ninguno. */
+    private StockResult discountAll(List<StockItem> items) {
+        Map<Long, Product> discounted = new LinkedHashMap<>();
+        try {
+            for (StockItem item : items) {
+                Product current = discounted.containsKey(item.productId())
+                        ? discounted.get(item.productId()) : findById(item.productId());
+                discounted.put(item.productId(), withDiscount(current, item.quantity()));
+            }
+        } catch (InsufficientStockException | NotFoundException ex) {
+            return new StockResult(false, ex.getMessage());
+        }
+        discounted.values().forEach(productRepository::save);
+        return new StockResult(true, null);
+    }
+
+    private static Product withDiscount(Product product, Double quantity) {
+        double newStock = product.stock() - quantity;
+        if (newStock < 0) {
+            throw new InsufficientStockException("Insufficient stock for product " + product.id()
+                    + ": have " + product.stock() + ", requested " + quantity);
+        }
+        return product.withStock(newStock);
     }
 }
