@@ -151,6 +151,8 @@ make dev-down                          # conserva los datos de PostgreSQL
 
 ## 🧭 Arquitectura (resumen)
 
+Diagramas completos en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
 Cada microservicio usa **arquitectura hexagonal**: `domain` (modelos, puertos, casos de uso) aislado de
 `infrastructure` (adaptadores REST y de persistencia). Decisiones canónicas: **sin Eureka** (DNS de Docker),
 **sin Config Server** (config 12-Factor), **sin Feign** (RestClient + HTTP Interfaces), **sin Keycloak**
@@ -201,6 +203,7 @@ Las ramas antiguas (`01-multimodulo` … `16-frontend`) se conservan con la nume
 
 ## 📚 Documentación
 Ver la carpeta [`docs/`](docs/):
+- [`ARQUITECTURA.md`](docs/ARQUITECTURA.md) — seis diagramas: vista general, saga, hexagonal, seguridad, observabilidad y datos.
 - `PLAN-IMPLEMENTACION.md` — plan completo de la migración (ep. 1–15).
 - `PLAN-RAMAS-EPISODIOS.md` — plan de las ramas por episodio (ya ejecutado).
 - `TDD-vs-TESTCONTAINERS.md` — tests: unitarios vs integración; TDD vs Testcontainers.

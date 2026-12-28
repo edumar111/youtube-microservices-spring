@@ -26,3 +26,6 @@ target/
 
 # Variables de entorno locales (secretos)
 .env
+
+# Archivos de trabajo de archify (en docs/diagramas/ solo van los SVG finales)
+.archify/
