@@ -18,3 +18,11 @@ CREATE TABLE IF NOT EXISTS tbl_products (
 
 -- Para bases ya existentes (volumen persistido): añade la columna si falta.
 ALTER TABLE tbl_products ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000);
+
+-- Ep. 12 — eventos de la saga ya procesados: si Kafka repite uno, no se vuelve a descontar stock.
+CREATE TABLE IF NOT EXISTS processed_event (
+    event_id     VARCHAR(36) PRIMARY KEY,
+    success      BOOLEAN NOT NULL,
+    reason       VARCHAR(1000),
+    processed_at TIMESTAMP
+);

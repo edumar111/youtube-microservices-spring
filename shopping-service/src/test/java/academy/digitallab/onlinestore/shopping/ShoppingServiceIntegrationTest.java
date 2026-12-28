@@ -65,7 +65,8 @@ class ShoppingServiceIntegrationTest {
         assertThat(outboxRepository.count()).isEqualTo(outboxBefore + 1);
         assertThat(outboxRepository.findTop100BySentFalseOrderByIdAsc())
                 .anyMatch(e -> "InvoiceCreated".equals(e.getEventType())
-                        && e.getAggregateId().equals(created.id()));
+                        && e.getAggregateId().equals(created.id())
+                        && e.getPayload().contains("\"eventId\":\""));
     }
 
     @Test
