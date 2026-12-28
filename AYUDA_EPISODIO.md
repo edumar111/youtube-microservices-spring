@@ -25,10 +25,13 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 | --- | --- | ---: | ---: |
 | modificado | `docker-compose.yml` | 26 | 0 |
 | modificado | `product-service/pom.xml` | 16 | 0 |
-| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java` | 58 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockItem.java` | 7 | 0 |
+| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/in/ProductUseCase.java` | 4 | 0 |
+| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java` | 8 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java` | 59 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/SagaEvents.java` | 21 | 0 |
 | modificado | `product-service/src/main/resources/application.yml` | 19 | 0 |
-| nuevo | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSagaKafkaTest.java` | 71 | 0 |
+| nuevo | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSagaKafkaTest.java` | 98 | 0 |
 | modificado | `shopping-service/pom.xml` | 16 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/event/InvoiceCreatedEvent.java` | 13 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/event/StockProcessedEvent.java` | 8 | 0 |
@@ -146,6 +149,52 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
      </dependencies>
  
      <build>
+````
+
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/in/ProductUseCase.java`
+
+````diff
+@@ -1,6 +1,7 @@
+ package academy.digitallab.onlinestore.product.domain.port.in;
+ 
+ import academy.digitallab.onlinestore.product.domain.model.Product;
++import academy.digitallab.onlinestore.product.domain.model.StockItem;
+ 
+ import java.util.List;
+ 
+@@ -23,4 +24,7 @@ public interface ProductUseCase {
+     Product delete(Long id);
+ 
+     Product updateStock(Long id, Double quantity);
++
++    /** Descuenta el stock de todos los ítems o de ninguno. */
++    void updateStock(List<StockItem> items);
+ }
+````
+
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java`
+
+````diff
+@@ -3,6 +3,7 @@ package academy.digitallab.onlinestore.product.domain.service;
+ import academy.digitallab.onlinestore.product.domain.exception.InsufficientStockException;
+ import academy.digitallab.onlinestore.product.domain.exception.NotFoundException;
+ import academy.digitallab.onlinestore.product.domain.model.Product;
++import academy.digitallab.onlinestore.product.domain.model.StockItem;
+ import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
+ import academy.digitallab.onlinestore.product.domain.port.out.CategoryRepositoryPort;
+ import academy.digitallab.onlinestore.product.domain.port.out.ProductRepositoryPort;
+@@ -102,4 +103,11 @@ public class ProductService implements ProductUseCase {
+         }
+         return productRepository.save(current.withStock(newStock));
+     }
++
++    @Override
++    @Transactional
++    public void updateStock(List<StockItem> items) {
++        // Una sola transacción: si un ítem falla, se deshacen los descuentos anteriores.
++        items.forEach(item -> updateStock(item.productId(), item.quantity()));
++    }
+ }
 ````
 
 ### `product-service/src/main/resources/application.yml`
@@ -439,11 +488,24 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 
 ## Código nuevo
 
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockItem.java`
+
+````java
+package academy.digitallab.onlinestore.product.domain.model;
+
+/**
+ * Cantidad a descontar del stock de un producto.
+ */
+public record StockItem(Long productId, Double quantity) {
+}
+````
+
 ### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java`
 
 ````java
 package academy.digitallab.onlinestore.product.infrastructure.messaging;
 
+import academy.digitallab.onlinestore.product.domain.model.StockItem;
 import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
 import academy.digitallab.onlinestore.product.infrastructure.messaging.SagaEvents.InvoiceCreatedEvent;
 import academy.digitallab.onlinestore.product.infrastructure.messaging.SagaEvents.StockProcessedEvent;
@@ -458,8 +520,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Ep. 12 — participante de la saga en product-service: al recibir InvoiceCreated descuenta
- * el stock de cada ítem y publica el resultado (StockProcessed) para que shopping confirme
- * o compense la factura.
+ * el stock de todos los ítems, o de ninguno si alguno falla, y publica el resultado
+ * (StockProcessed) para que shopping confirme o compense la factura.
  */
 @Component
 @ConditionalOnProperty(prefix = "app.saga", name = "enabled", havingValue = "true")
@@ -487,9 +549,9 @@ public class InvoiceCreatedListener {
         InvoiceCreatedEvent event = objectMapper.readValue(message, InvoiceCreatedEvent.class);
         StockProcessedEvent result;
         try {
-            for (InvoiceCreatedEvent.Item item : event.items()) {
-                productUseCase.updateStock(item.productId(), item.quantity());
-            }
+            productUseCase.updateStock(event.items().stream()
+                    .map(item -> new StockItem(item.productId(), item.quantity()))
+                    .toList());
             result = new StockProcessedEvent(event.invoiceId(), true, null);
             log.info("Saga: stock descontado para factura {}", event.invoiceId());
         } catch (Exception ex) {
@@ -600,6 +662,33 @@ class ProductSagaKafkaTest {
 
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
                 assertThat(productUseCase.findById(1L).stock()).isEqualTo(stockBefore - 2.0));
+    }
+
+    @Test
+    void failedInvoiceDoesNotDiscountAnyItem() throws Exception {
+        double firstBefore = productUseCase.findById(1L).stock();
+        double secondBefore = productUseCase.findById(2L).stock();
+        double thirdBefore = productUseCase.findById(3L).stock();
+
+        // El primer ítem tiene stock; el segundo, no.
+        Map<String, Object> failing = Map.of(
+                "invoiceId", 2,
+                "customerId", 1,
+                "items", List.of(
+                        Map.of("productId", 1, "quantity", 1.0),
+                        Map.of("productId", 2, "quantity", 9999.0)));
+        // Misma clave => misma partición: cuando este se procesa, el anterior ya terminó.
+        Map<String, Object> valid = Map.of(
+                "invoiceId", 3,
+                "customerId", 1,
+                "items", List.of(Map.of("productId", 3, "quantity", 1.0)));
+        kafkaTemplate.send("invoice-created", "2", objectMapper.writeValueAsString(failing));
+        kafkaTemplate.send("invoice-created", "2", objectMapper.writeValueAsString(valid));
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(productUseCase.findById(3L).stock()).isEqualTo(thirdBefore - 1.0));
+        assertThat(productUseCase.findById(1L).stock()).isEqualTo(firstBefore);
+        assertThat(productUseCase.findById(2L).stock()).isEqualTo(secondBefore);
     }
 }
 ````
