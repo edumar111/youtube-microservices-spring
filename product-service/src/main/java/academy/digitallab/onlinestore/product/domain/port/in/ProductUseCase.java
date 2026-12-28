@@ -1,6 +1,7 @@
 package academy.digitallab.onlinestore.product.domain.port.in;
 
 import academy.digitallab.onlinestore.product.domain.model.Product;
+import academy.digitallab.onlinestore.product.domain.model.StockItem;
 
 import java.util.List;
 
@@ -23,4 +24,7 @@ public interface ProductUseCase {
     Product delete(Long id);
 
     Product updateStock(Long id, Double quantity);
+
+    /** Descuenta el stock de todos los ítems o de ninguno. */
+    void updateStock(List<StockItem> items);
 }
