@@ -385,7 +385,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java`
 
 ````diff
-@@ -65,6 +65,7 @@ public class ProductService implements ProductUseCase {
+@@ -73,6 +73,7 @@ public class ProductService implements ProductUseCase {
                  product.price(),
                  "CREATED",
                  LocalDate.now(),
@@ -393,7 +393,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
                  product.category());
          return productRepository.save(toCreate);
      }
-@@ -81,6 +82,7 @@ public class ProductService implements ProductUseCase {
+@@ -89,6 +90,7 @@ public class ProductService implements ProductUseCase {
                  changes.price() != null ? changes.price() : current.price(),
                  current.status(),
                  current.createdAt(),
@@ -568,16 +568,20 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `product-service/src/main/resources/schema.sql`
 
 ````diff
-@@ -12,5 +12,9 @@ CREATE TABLE IF NOT EXISTS tbl_products (
+@@ -12,9 +12,13 @@ CREATE TABLE IF NOT EXISTS tbl_products (
      price       DOUBLE PRECISION,
      status      VARCHAR(50),
      create_at   DATE,
 +    image_url   VARCHAR(1000),
      category_id BIGINT REFERENCES tbl_categories (id)
  );
-+
+ 
 +-- Para bases ya existentes (volumen persistido): añade la columna si falta.
 +ALTER TABLE tbl_products ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000);
++
+ -- Ep. 12 — eventos de la saga ya procesados: si Kafka repite uno, no se vuelve a descontar stock.
+ CREATE TABLE IF NOT EXISTS processed_event (
+     event_id     VARCHAR(36) PRIMARY KEY,
 ````
 
 ### `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSecurityWebTest.java`
@@ -968,4 +972,4 @@ make down
 ```
 
 Resultado esperado: 593 productos sin iniciar sesión. Las facturas y los clientes siguen respondiendo `401` sin token. Los
-tests quedan en 14.
+tests quedan en 17.
