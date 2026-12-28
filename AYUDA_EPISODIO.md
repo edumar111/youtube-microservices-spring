@@ -9,6 +9,9 @@ Resolver la inconsistencia de la temporada. La factura nace en `PENDING` y su ev
 la misma transacción. Un proceso lo publica en Kafka, Product descuenta el stock y responde, y Shopping confirma o cancela
 la factura. El descuento síncrono por HTTP desaparece.
 
+Kafka puede entregar un evento más de una vez. Cada uno lleva un `eventId` y Product guarda los que ya procesó en
+`processed_event`, así que un evento repetido no descuenta stock dos veces.
+
 > Los comentarios `Ep. N` del código usan la numeración original del curso, que no coincide con la de los videos.
 
 ## Cómo usar
@@ -26,18 +29,25 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 | modificado | `docker-compose.yml` | 26 | 0 |
 | modificado | `product-service/pom.xml` | 16 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockItem.java` | 7 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/in/ProductUseCase.java` | 4 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java` | 8 | 0 |
-| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java` | 59 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockResult.java` | 7 | 0 |
+| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/in/ProductUseCase.java` | 8 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/out/ProcessedEventPort.java` | 15 | 0 |
+| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java` | 47 | 6 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/ProcessedEventJpaRepository.java` | 7 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/ProcessedEventPersistenceAdapter.java` | 33 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/entity/ProcessedEventEntity.java` | 46 | 0 |
+| nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java` | 67 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/SagaEvents.java` | 21 | 0 |
 | modificado | `product-service/src/main/resources/application.yml` | 19 | 0 |
-| nuevo | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSagaKafkaTest.java` | 98 | 0 |
+| modificado | `product-service/src/main/resources/schema.sql` | 8 | 0 |
+| nuevo | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSagaKafkaTest.java` | 126 | 0 |
+| modificado | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductServiceIntegrationTest.java` | 11 | 0 |
 | modificado | `shopping-service/pom.xml` | 16 | 0 |
-| nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/event/InvoiceCreatedEvent.java` | 13 | 0 |
+| nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/event/InvoiceCreatedEvent.java` | 16 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/event/StockProcessedEvent.java` | 8 | 0 |
 | modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/port/in/InvoiceUseCase.java` | 3 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/port/out/OutboxPort.java` | 10 | 0 |
-| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/service/InvoiceService.java` | 29 | 11 |
+| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/service/InvoiceService.java` | 31 | 11 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/OutboxJpaRepository.java` | 11 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/OutboxPersistenceAdapter.java` | 29 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/entity/OutboxEventEntity.java` | 87 | 0 |
@@ -46,7 +56,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/StockProcessedListener.java` | 38 | 0 |
 | modificado | `shopping-service/src/main/resources/application.yml` | 20 | 0 |
 | modificado | `shopping-service/src/main/resources/schema.sql` | 11 | 0 |
-| modificado | `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/ShoppingServiceIntegrationTest.java` | 16 | 19 |
+| modificado | `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/ShoppingServiceIntegrationTest.java` | 17 | 19 |
 
 ## Código que se modifica
 
@@ -154,46 +164,117 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 ### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/in/ProductUseCase.java`
 
 ````diff
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  package academy.digitallab.onlinestore.product.domain.port.in;
  
  import academy.digitallab.onlinestore.product.domain.model.Product;
 +import academy.digitallab.onlinestore.product.domain.model.StockItem;
++import academy.digitallab.onlinestore.product.domain.model.StockResult;
  
  import java.util.List;
  
-@@ -23,4 +24,7 @@ public interface ProductUseCase {
+@@ -23,4 +25,10 @@ public interface ProductUseCase {
      Product delete(Long id);
  
      Product updateStock(Long id, Double quantity);
 +
-+    /** Descuenta el stock de todos los ítems o de ninguno. */
-+    void updateStock(List<StockItem> items);
++    /**
++     * Descuenta el stock de todos los ítems o de ninguno. Si el evento ya se procesó, no descuenta
++     * nada y devuelve el resultado de la primera vez.
++     */
++    StockResult discountStock(String eventId, List<StockItem> items);
  }
 ````
 
 ### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java`
 
 ````diff
-@@ -3,6 +3,7 @@ package academy.digitallab.onlinestore.product.domain.service;
+@@ -3,14 +3,20 @@ package academy.digitallab.onlinestore.product.domain.service;
  import academy.digitallab.onlinestore.product.domain.exception.InsufficientStockException;
  import academy.digitallab.onlinestore.product.domain.exception.NotFoundException;
  import academy.digitallab.onlinestore.product.domain.model.Product;
 +import academy.digitallab.onlinestore.product.domain.model.StockItem;
++import academy.digitallab.onlinestore.product.domain.model.StockResult;
  import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
  import academy.digitallab.onlinestore.product.domain.port.out.CategoryRepositoryPort;
++import academy.digitallab.onlinestore.product.domain.port.out.ProcessedEventPort;
  import academy.digitallab.onlinestore.product.domain.port.out.ProductRepositoryPort;
-@@ -102,4 +103,11 @@ public class ProductService implements ProductUseCase {
-         }
-         return productRepository.save(current.withStock(newStock));
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+ import java.time.LocalDate;
++import java.util.LinkedHashMap;
+ import java.util.List;
++import java.util.Map;
++import java.util.Optional;
+ 
+ /**
+  * Implementación de los casos de uso de producto. Contiene la lógica de negocio
+@@ -21,11 +27,14 @@ public class ProductService implements ProductUseCase {
+ 
+     private final ProductRepositoryPort productRepository;
+     private final CategoryRepositoryPort categoryRepository;
++    private final ProcessedEventPort processedEvents;
+ 
+     public ProductService(ProductRepositoryPort productRepository,
+-                          CategoryRepositoryPort categoryRepository) {
++                          CategoryRepositoryPort categoryRepository,
++                          ProcessedEventPort processedEvents) {
+         this.productRepository = productRepository;
+         this.categoryRepository = categoryRepository;
++        this.processedEvents = processedEvents;
      }
+ 
+     @Override
+@@ -94,12 +103,44 @@ public class ProductService implements ProductUseCase {
+     @Override
+     @Transactional
+     public Product updateStock(Long id, Double quantity) {
+-        Product current = findById(id);
+-        double newStock = current.stock() - quantity;
++        return productRepository.save(withDiscount(findById(id), quantity));
++    }
 +
 +    @Override
 +    @Transactional
-+    public void updateStock(List<StockItem> items) {
-+        // Una sola transacción: si un ítem falla, se deshacen los descuentos anteriores.
-+        items.forEach(item -> updateStock(item.productId(), item.quantity()));
++    public StockResult discountStock(String eventId, List<StockItem> items) {
++        Optional<StockResult> previous = processedEvents.findResult(eventId);
++        if (previous.isPresent()) {
++            return previous.get();
++        }
++        StockResult result = discountAll(items);
++        // En la misma transacción que el descuento: se guardan los dos o ninguno.
++        processedEvents.save(eventId, result);
++        return result;
 +    }
++
++    /** Comprueba todos los ítems antes de guardar ninguno. */
++    private StockResult discountAll(List<StockItem> items) {
++        Map<Long, Product> discounted = new LinkedHashMap<>();
++        try {
++            for (StockItem item : items) {
++                Product current = discounted.containsKey(item.productId())
++                        ? discounted.get(item.productId()) : findById(item.productId());
++                discounted.put(item.productId(), withDiscount(current, item.quantity()));
++            }
++        } catch (InsufficientStockException | NotFoundException ex) {
++            return new StockResult(false, ex.getMessage());
++        }
++        discounted.values().forEach(productRepository::save);
++        return new StockResult(true, null);
++    }
++
++    private static Product withDiscount(Product product, Double quantity) {
++        double newStock = product.stock() - quantity;
+         if (newStock < 0) {
+-            throw new InsufficientStockException(
+-                    "Insufficient stock for product " + id + ": have " + current.stock() + ", requested " + quantity);
++            throw new InsufficientStockException("Insufficient stock for product " + product.id()
++                    + ": have " + product.stock() + ", requested " + quantity);
+         }
+-        return productRepository.save(current.withStock(newStock));
++        return product.withStock(newStock);
+     }
  }
 ````
 
@@ -230,6 +311,51 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
  management:
    # Ep. 10: tracing distribuido
    tracing:
+````
+
+### `product-service/src/main/resources/schema.sql`
+
+````diff
+@@ -14,3 +14,11 @@ CREATE TABLE IF NOT EXISTS tbl_products (
+     create_at   DATE,
+     category_id BIGINT REFERENCES tbl_categories (id)
+ );
++
++-- Ep. 12 — eventos de la saga ya procesados: si Kafka repite uno, no se vuelve a descontar stock.
++CREATE TABLE IF NOT EXISTS processed_event (
++    event_id     VARCHAR(36) PRIMARY KEY,
++    success      BOOLEAN NOT NULL,
++    reason       VARCHAR(1000),
++    processed_at TIMESTAMP
++);
+````
+
+### `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductServiceIntegrationTest.java`
+
+````diff
+@@ -2,6 +2,7 @@ package academy.digitallab.onlinestore.product;
+ 
+ import academy.digitallab.onlinestore.product.domain.exception.InsufficientStockException;
+ import academy.digitallab.onlinestore.product.domain.model.Product;
++import academy.digitallab.onlinestore.product.domain.model.StockItem;
+ import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
+@@ -53,4 +54,14 @@ class ProductServiceIntegrationTest {
+         assertThatThrownBy(() -> productUseCase.updateStock(2L, 9999.0))
+                 .isInstanceOf(InsufficientStockException.class);
+     }
++
++    @Test
++    void repeatedEventKeepsItsFirstResult() {
++        double before = productUseCase.findById(3L).stock();
++        assertThat(productUseCase.discountStock("evento-1", List.of(new StockItem(3L, 9999.0))).success()).isFalse();
++
++        // Ahora sí habría stock, pero el evento ya se resolvió como fallido.
++        assertThat(productUseCase.discountStock("evento-1", List.of(new StockItem(3L, 1.0))).success()).isFalse();
++        assertThat(productUseCase.findById(3L).stock()).isEqualTo(before);
++    }
+ }
 ````
 
 ### `shopping-service/pom.xml`
@@ -290,7 +416,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
  import academy.digitallab.onlinestore.shopping.domain.exception.NotFoundException;
  import academy.digitallab.onlinestore.shopping.domain.model.Customer;
  import academy.digitallab.onlinestore.shopping.domain.model.Invoice;
-@@ -7,6 +8,7 @@ import academy.digitallab.onlinestore.shopping.domain.model.InvoiceItem;
+@@ -7,11 +8,13 @@ import academy.digitallab.onlinestore.shopping.domain.model.InvoiceItem;
  import academy.digitallab.onlinestore.shopping.domain.port.in.InvoiceUseCase;
  import academy.digitallab.onlinestore.shopping.domain.port.out.CustomerClientPort;
  import academy.digitallab.onlinestore.shopping.domain.port.out.InvoiceRepositoryPort;
@@ -298,7 +424,13 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
  import academy.digitallab.onlinestore.shopping.domain.port.out.ProductClientPort;
  import org.springframework.stereotype.Service;
  import org.springframework.transaction.annotation.Transactional;
-@@ -23,13 +25,16 @@ public class InvoiceService implements InvoiceUseCase {
+ 
+ import java.util.List;
++import java.util.UUID;
+ 
+ /**
+  * Casos de uso de facturación. Orquesta product-service y customer-service a través
+@@ -23,13 +26,16 @@ public class InvoiceService implements InvoiceUseCase {
      private final InvoiceRepositoryPort invoiceRepository;
      private final ProductClientPort productClient;
      private final CustomerClientPort customerClient;
@@ -316,7 +448,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
      }
  
      @Override
-@@ -38,18 +43,23 @@ public class InvoiceService implements InvoiceUseCase {
+@@ -38,18 +44,24 @@ public class InvoiceService implements InvoiceUseCase {
          return invoiceRepository.findAll();
      }
  
@@ -340,6 +472,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 +        Invoice saved = invoiceRepository.save(invoice.withState("PENDING"));
 +
 +        InvoiceCreatedEvent event = new InvoiceCreatedEvent(
++                UUID.randomUUID().toString(),
 +                saved.id(),
 +                saved.customerId(),
 +                saved.items().stream()
@@ -350,7 +483,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
          return saved;
      }
  
-@@ -96,4 +106,12 @@ public class InvoiceService implements InvoiceUseCase {
+@@ -96,4 +108,12 @@ public class InvoiceService implements InvoiceUseCase {
                  .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
          return invoiceRepository.save(current.withState("DELETED"));
      }
@@ -440,7 +573,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
  import static org.mockito.ArgumentMatchers.any;
  import static org.mockito.Mockito.verify;
  import static org.mockito.Mockito.when;
-@@ -47,28 +47,25 @@ class ShoppingServiceIntegrationTest {
+@@ -47,28 +47,26 @@ class ShoppingServiceIntegrationTest {
      @MockitoBean
      CustomerClientPort customerClient;
  
@@ -480,7 +613,8 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 +        assertThat(outboxRepository.count()).isEqualTo(outboxBefore + 1);
 +        assertThat(outboxRepository.findTop100BySentFalseOrderByIdAsc())
 +                .anyMatch(e -> "InvoiceCreated".equals(e.getEventType())
-+                        && e.getAggregateId().equals(created.id()));
++                        && e.getAggregateId().equals(created.id())
++                        && e.getPayload().contains("\"eventId\":\""));
      }
  
      @Test
@@ -500,12 +634,146 @@ public record StockItem(Long productId, Double quantity) {
 }
 ````
 
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockResult.java`
+
+````java
+package academy.digitallab.onlinestore.product.domain.model;
+
+/**
+ * Resultado de descontar el stock de una factura. {@code reason} explica el fallo.
+ */
+public record StockResult(boolean success, String reason) {
+}
+````
+
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/port/out/ProcessedEventPort.java`
+
+````java
+package academy.digitallab.onlinestore.product.domain.port.out;
+
+import academy.digitallab.onlinestore.product.domain.model.StockResult;
+
+import java.util.Optional;
+
+/**
+ * Puerto de salida: eventos ya procesados, con su resultado. Permite reconocer un evento repetido.
+ */
+public interface ProcessedEventPort {
+
+    Optional<StockResult> findResult(String eventId);
+
+    void save(String eventId, StockResult result);
+}
+````
+
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/ProcessedEventJpaRepository.java`
+
+````java
+package academy.digitallab.onlinestore.product.infrastructure.adapter.out.persistence;
+
+import academy.digitallab.onlinestore.product.infrastructure.adapter.out.persistence.entity.ProcessedEventEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ProcessedEventJpaRepository extends JpaRepository<ProcessedEventEntity, String> {
+}
+````
+
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/ProcessedEventPersistenceAdapter.java`
+
+````java
+package academy.digitallab.onlinestore.product.infrastructure.adapter.out.persistence;
+
+import academy.digitallab.onlinestore.product.domain.model.StockResult;
+import academy.digitallab.onlinestore.product.domain.port.out.ProcessedEventPort;
+import academy.digitallab.onlinestore.product.infrastructure.adapter.out.persistence.entity.ProcessedEventEntity;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+
+/**
+ * Adaptador de salida que implementa {@link ProcessedEventPort} con Spring Data JPA. Participa en la
+ * transacción del caso de uso que lo invoca.
+ */
+@Component
+public class ProcessedEventPersistenceAdapter implements ProcessedEventPort {
+
+    private final ProcessedEventJpaRepository jpaRepository;
+
+    public ProcessedEventPersistenceAdapter(ProcessedEventJpaRepository jpaRepository) {
+        this.jpaRepository = jpaRepository;
+    }
+
+    @Override
+    public Optional<StockResult> findResult(String eventId) {
+        return jpaRepository.findById(eventId)
+                .map(entity -> new StockResult(entity.isSuccess(), entity.getReason()));
+    }
+
+    @Override
+    public void save(String eventId, StockResult result) {
+        jpaRepository.save(new ProcessedEventEntity(eventId, result.success(), result.reason()));
+    }
+}
+````
+
+### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/entity/ProcessedEventEntity.java`
+
+````java
+package academy.digitallab.onlinestore.product.infrastructure.adapter.out.persistence.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+import java.time.Instant;
+
+/**
+ * Evento ya procesado. Se guarda en la misma transacción que el descuento de stock; la clave
+ * primaria impide registrarlo dos veces.
+ */
+@Entity
+@Table(name = "processed_event")
+public class ProcessedEventEntity {
+
+    @Id
+    @Column(name = "event_id")
+    private String eventId;
+
+    private boolean success;
+
+    private String reason;
+
+    @Column(name = "processed_at")
+    private Instant processedAt;
+
+    protected ProcessedEventEntity() {
+    }
+
+    public ProcessedEventEntity(String eventId, boolean success, String reason) {
+        this.eventId = eventId;
+        this.success = success;
+        this.reason = reason;
+        this.processedAt = Instant.now();
+    }
+
+    public boolean isSuccess() {
+        return success;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+}
+````
+
 ### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java`
 
 ````java
 package academy.digitallab.onlinestore.product.infrastructure.messaging;
 
 import academy.digitallab.onlinestore.product.domain.model.StockItem;
+import academy.digitallab.onlinestore.product.domain.model.StockResult;
 import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
 import academy.digitallab.onlinestore.product.infrastructure.messaging.SagaEvents.InvoiceCreatedEvent;
 import academy.digitallab.onlinestore.product.infrastructure.messaging.SagaEvents.StockProcessedEvent;
@@ -514,6 +782,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
@@ -522,6 +791,9 @@ import org.springframework.stereotype.Component;
  * Ep. 12 — participante de la saga en product-service: al recibir InvoiceCreated descuenta
  * el stock de todos los ítems, o de ninguno si alguno falla, y publica el resultado
  * (StockProcessed) para que shopping confirme o compense la factura.
+ *
+ * <p>Kafka puede entregar un evento más de una vez. Si se repite, no se descuenta de nuevo, pero sí se
+ * vuelve a publicar el mismo resultado, por si el primer envío no llegó a salir.
  */
 @Component
 @ConditionalOnProperty(prefix = "app.saga", name = "enabled", havingValue = "true")
@@ -549,11 +821,14 @@ public class InvoiceCreatedListener {
         InvoiceCreatedEvent event = objectMapper.readValue(message, InvoiceCreatedEvent.class);
         StockProcessedEvent result;
         try {
-            productUseCase.updateStock(event.items().stream()
+            StockResult stock = productUseCase.discountStock(event.eventId(), event.items().stream()
                     .map(item -> new StockItem(item.productId(), item.quantity()))
                     .toList());
-            result = new StockProcessedEvent(event.invoiceId(), true, null);
-            log.info("Saga: stock descontado para factura {}", event.invoiceId());
+            result = new StockProcessedEvent(event.invoiceId(), stock.success(), stock.reason());
+            log.info("Saga: factura {}, stock descontado: {}", event.invoiceId(), stock.success());
+        } catch (DataIntegrityViolationException ex) {
+            // Otra instancia registró el mismo evento a la vez: Kafka reintenta y se lee su resultado.
+            throw ex;
         } catch (Exception ex) {
             result = new StockProcessedEvent(event.invoiceId(), false, ex.getMessage());
             log.warn("Saga: fallo al descontar stock para factura {}: {}", event.invoiceId(), ex.toString());
@@ -580,7 +855,7 @@ public final class SagaEvents {
     private SagaEvents() {
     }
 
-    public record InvoiceCreatedEvent(Long invoiceId, Long customerId, List<Item> items) {
+    public record InvoiceCreatedEvent(String eventId, Long invoiceId, Long customerId, List<Item> items) {
         public record Item(Long productId, Double quantity) {
         }
     }
@@ -614,6 +889,7 @@ import org.testcontainers.kafka.ConfluentKafkaContainer;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -655,6 +931,7 @@ class ProductSagaKafkaTest {
         double stockBefore = productUseCase.findById(1L).stock();
 
         Map<String, Object> event = Map.of(
+                "eventId", UUID.randomUUID().toString(),
                 "invoiceId", 1,
                 "customerId", 1,
                 "items", List.of(Map.of("productId", 1, "quantity", 2.0)));
@@ -672,6 +949,7 @@ class ProductSagaKafkaTest {
 
         // El primer ítem tiene stock; el segundo, no.
         Map<String, Object> failing = Map.of(
+                "eventId", UUID.randomUUID().toString(),
                 "invoiceId", 2,
                 "customerId", 1,
                 "items", List.of(
@@ -679,6 +957,7 @@ class ProductSagaKafkaTest {
                         Map.of("productId", 2, "quantity", 9999.0)));
         // Misma clave => misma partición: cuando este se procesa, el anterior ya terminó.
         Map<String, Object> valid = Map.of(
+                "eventId", UUID.randomUUID().toString(),
                 "invoiceId", 3,
                 "customerId", 1,
                 "items", List.of(Map.of("productId", 3, "quantity", 1.0)));
@@ -689,6 +968,30 @@ class ProductSagaKafkaTest {
                 assertThat(productUseCase.findById(3L).stock()).isEqualTo(thirdBefore - 1.0));
         assertThat(productUseCase.findById(1L).stock()).isEqualTo(firstBefore);
         assertThat(productUseCase.findById(2L).stock()).isEqualTo(secondBefore);
+    }
+
+    @Test
+    void repeatedEventDiscountsStockOnlyOnce() throws Exception {
+        double firstBefore = productUseCase.findById(1L).stock();
+        double thirdBefore = productUseCase.findById(3L).stock();
+
+        String repeated = objectMapper.writeValueAsString(Map.of(
+                "eventId", UUID.randomUUID().toString(),
+                "invoiceId", 4,
+                "customerId", 1,
+                "items", List.of(Map.of("productId", 3, "quantity", 2.0))));
+        String last = objectMapper.writeValueAsString(Map.of(
+                "eventId", UUID.randomUUID().toString(),
+                "invoiceId", 5,
+                "customerId", 1,
+                "items", List.of(Map.of("productId", 1, "quantity", 1.0))));
+        kafkaTemplate.send("invoice-created", "4", repeated);
+        kafkaTemplate.send("invoice-created", "4", repeated);
+        kafkaTemplate.send("invoice-created", "4", last);
+
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() ->
+                assertThat(productUseCase.findById(1L).stock()).isEqualTo(firstBefore - 1.0));
+        assertThat(productUseCase.findById(3L).stock()).isEqualTo(thirdBefore - 2.0);
     }
 }
 ````
@@ -703,8 +1006,11 @@ import java.util.List;
 /**
  * Evento de dominio publicado cuando se crea una factura (ep. 12). Dispara la saga que
  * descuenta stock en product-service.
+ *
+ * <p>{@code eventId} identifica el evento: si Kafka lo entrega dos veces, product-service lo reconoce.
+ * El id de la factura no sirve para eso, porque la semilla reinicia la secuencia en cada arranque.
  */
-public record InvoiceCreatedEvent(Long invoiceId, Long customerId, List<Item> items) {
+public record InvoiceCreatedEvent(String eventId, Long invoiceId, Long customerId, List<Item> items) {
 
     public record Item(Long productId, Double quantity) {
     }
@@ -1022,4 +1328,4 @@ docker compose -f docker-compose.yml -f docker-compose.kong.yml -f docker-compos
 ```
 
 Resultado esperado: la factura responde `PENDING` y a los pocos segundos aparece `CONFIRMED`. Si repites la compra con
-`"quantity":99999`, termina en `CANCELLED`. Los tests quedan en 12.
+`"quantity":99999`, termina en `CANCELLED`. Los tests quedan en 15.
