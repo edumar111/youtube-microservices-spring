@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Casos de uso de facturación. Orquesta product-service y customer-service a través
@@ -53,6 +54,7 @@ public class InvoiceService implements InvoiceUseCase {
         Invoice saved = invoiceRepository.save(invoice.withState("PENDING"));
 
         InvoiceCreatedEvent event = new InvoiceCreatedEvent(
+                UUID.randomUUID().toString(),
                 saved.id(),
                 saved.customerId(),
                 saved.items().stream()
