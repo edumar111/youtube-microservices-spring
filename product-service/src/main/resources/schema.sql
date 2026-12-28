@@ -14,3 +14,11 @@ CREATE TABLE IF NOT EXISTS tbl_products (
     create_at   DATE,
     category_id BIGINT REFERENCES tbl_categories (id)
 );
+
+-- Ep. 12 — eventos de la saga ya procesados: si Kafka repite uno, no se vuelve a descontar stock.
+CREATE TABLE IF NOT EXISTS processed_event (
+    event_id     VARCHAR(36) PRIMARY KEY,
+    success      BOOLEAN NOT NULL,
+    reason       VARCHAR(1000),
+    processed_at TIMESTAMP
+);

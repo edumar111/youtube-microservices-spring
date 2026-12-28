@@ -11,7 +11,7 @@ public final class SagaEvents {
     private SagaEvents() {
     }
 
-    public record InvoiceCreatedEvent(Long invoiceId, Long customerId, List<Item> items) {
+    public record InvoiceCreatedEvent(String eventId, Long invoiceId, Long customerId, List<Item> items) {
         public record Item(Long productId, Double quantity) {
         }
     }
