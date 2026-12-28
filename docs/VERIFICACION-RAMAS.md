@@ -64,3 +64,21 @@ en las ramas base de T2 · 8, 9, 10 y del Especial, que tienen el mismo código 
 | `t2_episodio_09_final` | `abf31b9` | 15 | Pasa |
 | `t2_episodio_10_final` | `f7f4ae7` | 24 | Pasa |
 | `especial_ia_final` | `9a71485` | 18 | Pasa |
+
+## Arreglo posterior: eventos de Kafka repetidos
+
+Hecho el 28 de diciembre de 2026. Si Kafka entregaba dos veces el mismo `invoice-created`, el stock se descontaba dos veces.
+Ahora cada evento lleva un `eventId` y `product-service` guarda los ya procesados en `processed_event`. Está en las mismas
+ramas que el arreglo anterior.
+
+En cada rama final se repitieron `./mvnw clean verify` y el humo con Compose, por Kong: factura `CONFIRMED` con su stock
+descontado, el mismo evento reenviado a Kafka sin un segundo descuento, y factura `CANCELLED` sin descontar ningún ítem
+cuando falta stock del segundo. Este humo cubre también el arreglo anterior.
+
+| Rama final | Commit del arreglo | Tests | Resultado |
+| --- | --- | ---: | --- |
+| `t2_episodio_07_final` | `3737cec` | 15 | Pasa |
+| `t2_episodio_08_final` | `c70534b` | 15 | Pasa |
+| `t2_episodio_09_final` | `d055b30` | 17 | Pasa |
+| `t2_episodio_10_final` | `fdc1ad7` | 26 | Pasa |
+| `especial_ia_final` | `0ee1f90` | 20 | Pasa |

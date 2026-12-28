@@ -52,6 +52,6 @@ El pago responde `202` y `UNKNOWN`. Unos 30 segundos después, la reconciliació
 | Se paga dos veces la misma factura | El mismo pago | 1 |
 | La factura no está `CONFIRMED` | `409` | 0 |
 
-Los tests pasan de 14 a 23. `DuplicateChargeTest` reproduce el error y `PaymentIdempotencyTest` comprueba la solución.
+Los tests pasan de 17 a 26. `DuplicateChargeTest` reproduce el error y `PaymentIdempotencyTest` comprueba la solución.
 
 Límite de la demo: los cobros del proveedor están en memoria y se pierden al reiniciarlo.

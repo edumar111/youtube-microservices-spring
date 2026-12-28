@@ -95,8 +95,8 @@ sequenceDiagram
     end
 
     K->>PL: invoice-created
-    PL->>PS: updateStock(items)
-    Note over PS: Una sola transacción:<br/>todos los ítems o ninguno
+    PL->>PS: discountStock(eventId, items)
+    Note over PS: Una sola transacción:<br/>todos los ítems o ninguno,<br/>y registra el evento
     alt Hay stock para todos los ítems
         PL->>K: stock-processed (success = true)
     else Falta stock u ocurre otro error
@@ -112,6 +112,10 @@ La saga solo se activa con `APP_SAGA_ENABLED=true`. Sin esa variable, la factura
 
 El stock se descuenta en una sola transacción: si falla un ítem, no se descuenta ninguno y la factura queda en
 `CANCELLED`.
+
+Un evento puede llegar más de una vez: por ejemplo, si `OutboxRelay` publica y se cae antes de marcar `sent = true`. Cada
+evento lleva un `eventId`, que `product-service` guarda en `processed_event` junto con el descuento. Si el evento se
+repite, no se descuenta de nuevo: solo se vuelve a publicar el mismo resultado.
 
 Código: [`InvoiceService`](../shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/service/InvoiceService.java) ·
 [`OutboxRelay`](../shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/OutboxRelay.java) ·
@@ -275,6 +279,12 @@ erDiagram
         date create_at
         varchar image_url
         bigint category_id FK
+    }
+    processed_event["productdb: processed_event"] {
+        varchar event_id PK
+        boolean success
+        varchar reason
+        timestamp processed_at
     }
     tbl_regions["customerdb: tbl_regions"] {
         bigint id PK

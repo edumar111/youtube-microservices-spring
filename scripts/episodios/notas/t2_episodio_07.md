@@ -6,6 +6,9 @@ Resolver la inconsistencia de la temporada. La factura nace en `PENDING` y su ev
 la misma transacción. Un proceso lo publica en Kafka, Product descuenta el stock y responde, y Shopping confirma o cancela
 la factura. El descuento síncrono por HTTP desaparece.
 
+Kafka puede entregar un evento más de una vez. Cada uno lleva un `eventId` y Product guarda los que ya procesó en
+`processed_event`, así que un evento repetido no descuenta stock dos veces.
+
 ## Probar
 
 ```bash
@@ -21,4 +24,4 @@ docker compose -f docker-compose.yml -f docker-compose.kong.yml -f docker-compos
 ```
 
 Resultado esperado: la factura responde `PENDING` y a los pocos segundos aparece `CONFIRMED`. Si repites la compra con
-`"quantity":99999`, termina en `CANCELLED`. Los tests quedan en 12.
+`"quantity":99999`, termina en `CANCELLED`. Los tests quedan en 15.
