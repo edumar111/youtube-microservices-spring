@@ -2,6 +2,7 @@ package academy.digitallab.onlinestore.product;
 
 import academy.digitallab.onlinestore.product.domain.exception.InsufficientStockException;
 import academy.digitallab.onlinestore.product.domain.model.Product;
+import academy.digitallab.onlinestore.product.domain.model.StockItem;
 import academy.digitallab.onlinestore.product.domain.port.in.ProductUseCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,5 +53,15 @@ class ProductServiceIntegrationTest {
     void updateStockFailsWhenInsufficient() {
         assertThatThrownBy(() -> productUseCase.updateStock(2L, 9999.0))
                 .isInstanceOf(InsufficientStockException.class);
+    }
+
+    @Test
+    void repeatedEventKeepsItsFirstResult() {
+        double before = productUseCase.findById(3L).stock();
+        assertThat(productUseCase.discountStock("evento-1", List.of(new StockItem(3L, 9999.0))).success()).isFalse();
+
+        // Ahora sí habría stock, pero el evento ya se resolvió como fallido.
+        assertThat(productUseCase.discountStock("evento-1", List.of(new StockItem(3L, 1.0))).success()).isFalse();
+        assertThat(productUseCase.findById(3L).stock()).isEqualTo(before);
     }
 }
