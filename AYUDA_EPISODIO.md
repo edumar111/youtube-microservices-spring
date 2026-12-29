@@ -34,7 +34,7 @@ git checkout especial_cdc_final                   # el proyecto al terminar
 | nuevo | `debezium/registrar-conector.sh` | 14 | 0 |
 | nuevo | `debezium/shopping-outbox.json` | 36 | 0 |
 | modificado | `docker-compose.observability.yml` | 11 | 0 |
-| modificado | `docker-compose.yml` | 75 | 0 |
+| modificado | `docker-compose.yml` | 70 | 0 |
 | nuevo | `docs/ESPECIAL-CDC-DEBEZIUM.md` | 88 | 0 |
 | modificado | `observability/prometheus/alerts.yml` | 30 | 0 |
 | modificado | `observability/prometheus/prometheus.yml` | 7 | 0 |
@@ -108,14 +108,7 @@ git checkout especial_cdc_final                   # el proyecto al terminar
      environment:
        POSTGRES_USER: store
        POSTGRES_PASSWORD: store
-@@ -49,9 +51,81 @@ services:
-       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-+      # Los mensajes y los offsets de Debezium sobreviven a los reinicios
-+      KAFKA_LOG_DIRS: /var/lib/kafka/data
-+    volumes:
-+      - kafkadata:/var/lib/kafka/data
+@@ -56,6 +58,74 @@ services:
      ports:
        - "9092:9092"
  
@@ -190,11 +183,6 @@ git checkout especial_cdc_final                   # el proyecto al terminar
    product-service:
      build:
        context: .
-@@ -124,3 +198,4 @@ services:
- 
- volumes:
-   pgdata:
-+  kafkadata:
 ````
 
 ### `observability/prometheus/alerts.yml`
@@ -388,7 +376,7 @@ git checkout especial_cdc_final                   # el proyecto al terminar
 ### `shopping-service/src/main/resources/application.yml`
 
 ````diff
-@@ -39,9 +39,11 @@ server:
+@@ -42,9 +42,11 @@ server:
  app:
    saga:
      enabled: ${APP_SAGA_ENABLED:false}
