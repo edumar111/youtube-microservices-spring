@@ -63,16 +63,16 @@ Validado con `ROLLBACK`: inserta 593 productos sin errores.
 ## Permanencia (resuelto)
 
 El catálogo queda **permanente automáticamente**: el generador escribe además
-`product-service/src/main/resources/data-catalog.sql` (idempotente). En Docker, product-service arranca
+`product-service/src/main/resources/data-catalog.sql`. En Docker, product-service arranca
 con el perfil **`postgres,docker`** (`SPRING_PROFILES_ACTIVE`), que fija
-`spring.sql.init.data-locations=classpath:data-catalog.sql` → carga el catálogo en cada arranque sin
-duplicar (DELETE + insert + `ALTER … RESTART WITH 100000`). Verificado: 593 productos que se mantienen
-tras reiniciar el servicio.
+`spring.sql.init.data-locations=classpath:data-catalog.sql` → carga el catálogo en el primer
+arranque. En los siguientes no toca nada: los productos nuevos y el stock se conservan. Para volver al catálogo
+original, borra los volúmenes (`make down`) o ejecuta `data/catalog_import.sql`.
 
 - **Tests y perfil `local` (H2):** siguen usando la semilla demo (`data.sql`, 3 productos). Los tests
   (`ProductServiceIntegrationTest`) esperan esos 3.
 - **Regenerar** el catálogo actualiza a la vez `data/*` y `data-catalog.sql`; hay que reconstruir la
-  imagen de product-service para que tome el nuevo `data-catalog.sql`.
+  imagen de product-service para que tome el nuevo `data-catalog.sql`, y borrar los volúmenes para que se cargue.
 
 Para un catálogo más rico (imagen, rating, precio lista, descuento), habría que **extender el esquema y
 el dominio** de product-service con esos campos — es una mejora aparte (los datos ya están en el JSON).
