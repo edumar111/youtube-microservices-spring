@@ -1,7 +1,7 @@
 # Modo desarrollo: solo la infraestructura en Docker; los microservicios corren en el host
 # (IDE o ./mvnw):
 #   docker compose -f docker-compose.dev.yml up -d      (o: make dev)
-# No usar a la vez que docker-compose.all.yml: comparten puertos y el volumen de PostgreSQL.
+# No usar a la vez que docker-compose.all.yml: comparten puertos y los volúmenes de PostgreSQL y Kafka.
 services:
   postgres:
     extends: { file: docker-compose.yml, service: postgres }
@@ -33,3 +33,4 @@ services:
 
 volumes:
   pgdata:
+  kafkadata:

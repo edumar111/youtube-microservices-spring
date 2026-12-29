@@ -22,7 +22,7 @@ down:
 dev:
 	$(COMPOSE_DEV) up -d
 
-## Apaga la infraestructura de desarrollo (conserva los datos de PostgreSQL)
+## Apaga la infraestructura de desarrollo (conserva los datos de PostgreSQL y Kafka)
 dev-down:
 	$(COMPOSE_DEV) down
 

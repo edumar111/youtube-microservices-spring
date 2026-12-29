@@ -124,3 +124,16 @@ las ramas desde `t1_episodio_04_final`, bases incluidas.
 - **Catálogo de Docker:** en `especial_ia_final`, con el perfil `postgres,docker`: reemplaza la semilla demo por los 593
   productos y, tras dos reinicios, conserva los productos nuevos y el stock descontado. No se repitió con Docker Compose.
 - **H2:** `t1_episodio_04_final` y `t1_episodio_05_final` arrancan con los datos de ejemplo.
+
+## Arreglo posterior: Kafka conserva los mensajes y retoma antes las compras
+
+Hecho el 29 de diciembre de 2026, en `main` y en las ramas con Kafka, desde `t2_episodio_07_final`. Kafka guarda sus datos en el
+volumen `kafkadata`, como ya hacía `especial_cdc_final`, y los consumidores usan `session.timeout.ms: 10000` en lugar de 45 s.
+
+- **Tests:** los de `product-service` y `shopping-service` en las 6 ramas finales con Kafka. Todos pasan.
+- **Docker Compose completo, con el código de `main`:** si Kafka cae antes que `shopping-service`, la siguiente factura se confirma
+  a los 12 s (antes, 43 s). Una factura en `PENDING`, con el evento ya enviado a Kafka, se confirma después de `down` y `up`.
+- **Reinicios con Docker Compose:** productos, stock, clientes y facturas quedan idénticos tras reiniciar los tres servicios,
+  reiniciar todos los contenedores y hacer `down` y `up`. Con `down -v` vuelve el catálogo original.
+
+En las demás ramas solo se validó la configuración de Compose.

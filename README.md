@@ -141,10 +141,10 @@ Sin esas variables, los servicios usan H2 en memoria y la saga de Kafka queda de
 ```bash
 curl localhost:8091/actuator/health    # directo al servicio
 curl localhost:8000/products           # a través de Kong
-make dev-down                          # conserva los datos de PostgreSQL
+make dev-down                          # conserva los datos de PostgreSQL y Kafka
 ```
 
-> No combines `make dev` con `make up`: usan los mismos puertos y comparten el volumen de PostgreSQL
+> No combines `make dev` con `make up`: usan los mismos puertos y comparten los volúmenes de PostgreSQL y Kafka
 > (`make down` borra esos datos).
 
 ---
