@@ -92,8 +92,8 @@ spring:
 
 ---
 # Perfil de runtime en Docker: usa el CATÁLOGO real (593 productos) como semilla en vez de la
-# demo. Se activa junto con 'postgres' (SPRING_PROFILES_ACTIVE=postgres,docker). Es idempotente,
-# así que el catálogo queda cargado de forma permanente (sobrevive reinicios). Los tests siguen
+# demo. Se activa junto con 'postgres' (SPRING_PROFILES_ACTIVE=postgres,docker). Se carga una
+# sola vez: los productos nuevos y el stock sobreviven a los reinicios. Los tests siguen
 # usando solo 'postgres' con la semilla demo (data.sql).
 spring:
   config:
