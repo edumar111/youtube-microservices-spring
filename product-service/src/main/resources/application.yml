@@ -28,6 +28,9 @@ spring:
     consumer:
       group-id: product-saga
       auto-offset-reset: earliest
+      properties:
+        # Si el servicio se apaga sin despedirse, Kafka libera su lugar en 10 s (por defecto, 45)
+        session.timeout.ms: 10000
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     producer:
