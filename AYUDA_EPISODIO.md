@@ -26,7 +26,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 
 | Estado | Archivo | Añadidas | Quitadas |
 | --- | --- | ---: | ---: |
-| modificado | `docker-compose.yml` | 26 | 0 |
+| modificado | `docker-compose.yml` | 31 | 0 |
 | modificado | `product-service/pom.xml` | 16 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockItem.java` | 7 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/StockResult.java` | 7 | 0 |
@@ -38,7 +38,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/entity/ProcessedEventEntity.java` | 46 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/InvoiceCreatedListener.java` | 67 | 0 |
 | nuevo | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/messaging/SagaEvents.java` | 21 | 0 |
-| modificado | `product-service/src/main/resources/application.yml` | 19 | 0 |
+| modificado | `product-service/src/main/resources/application.yml` | 22 | 0 |
 | modificado | `product-service/src/main/resources/schema.sql` | 8 | 0 |
 | nuevo | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSagaKafkaTest.java` | 126 | 0 |
 | modificado | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductServiceIntegrationTest.java` | 11 | 0 |
@@ -54,7 +54,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/config/SagaConfig.java` | 15 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/OutboxRelay.java` | 58 | 0 |
 | nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/StockProcessedListener.java` | 38 | 0 |
-| modificado | `shopping-service/src/main/resources/application.yml` | 20 | 0 |
+| modificado | `shopping-service/src/main/resources/application.yml` | 23 | 0 |
 | modificado | `shopping-service/src/main/resources/schema.sql` | 11 | 0 |
 | modificado | `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/ShoppingServiceIntegrationTest.java` | 17 | 19 |
 
@@ -63,7 +63,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 ### `docker-compose.yml`
 
 ````diff
-@@ -34,6 +34,24 @@ services:
+@@ -34,6 +34,28 @@ services:
        timeout: 5s
        retries: 10
  
@@ -82,13 +82,17 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 +      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
 +      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
 +      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
++      # Los mensajes y los offsets sobreviven a los reinicios
++      KAFKA_LOG_DIRS: /var/lib/kafka/data
++    volumes:
++      - kafkadata:/var/lib/kafka/data
 +    ports:
 +      - "9092:9092"
 +
    product-service:
      build:
        context: .
-@@ -44,6 +62,8 @@ services:
+@@ -44,6 +66,8 @@ services:
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
        AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
@@ -97,7 +101,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
      ports:
        - "8091:8091"
      depends_on:
-@@ -51,6 +71,8 @@ services:
+@@ -51,6 +75,8 @@ services:
          condition: service_healthy
        auth-server:
          condition: service_started
@@ -106,7 +110,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
  
    customer-service:
      build:
-@@ -80,6 +102,8 @@ services:
+@@ -80,6 +106,8 @@ services:
        SPRING_DATASOURCE_USERNAME: store
        SPRING_DATASOURCE_PASSWORD: store
        AUTH_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
@@ -115,7 +119,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
        # Descubrimiento por DNS de Docker: nombres de servicio como host
        CLIENTS_PRODUCT_URL: http://product-service:8091
        CLIENTS_CUSTOMER_URL: http://customer-service:8092
-@@ -90,6 +114,8 @@ services:
+@@ -90,6 +118,8 @@ services:
          condition: service_healthy
        auth-server:
          condition: service_started
@@ -124,6 +128,11 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
        product-service:
          condition: service_started
        customer-service:
+@@ -97,3 +127,4 @@ services:
+ 
+ volumes:
+   pgdata:
++  kafkadata:
 ````
 
 ### `product-service/pom.xml`
@@ -281,7 +290,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 ### `product-service/src/main/resources/application.yml`
 
 ````diff
-@@ -22,10 +22,29 @@ spring:
+@@ -22,10 +22,32 @@ spring:
    sql:
      init:
        mode: always
@@ -291,6 +300,9 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 +    consumer:
 +      group-id: product-saga
 +      auto-offset-reset: earliest
++      properties:
++        # Si el servicio se apaga sin despedirse, Kafka libera su lugar en 10 s (por defecto, 45)
++        session.timeout.ms: 10000
 +      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 +      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 +    producer:
@@ -501,7 +513,7 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 ### `shopping-service/src/main/resources/application.yml`
 
 ````diff
-@@ -20,10 +20,30 @@ spring:
+@@ -20,10 +20,33 @@ spring:
    sql:
      init:
        mode: always
@@ -511,6 +523,9 @@ git checkout t2_episodio_07_final                   # el proyecto al terminar
 +    consumer:
 +      group-id: shopping-saga
 +      auto-offset-reset: earliest
++      properties:
++        # Si el servicio se apaga sin despedirse, Kafka libera su lugar en 10 s (por defecto, 45)
++        session.timeout.ms: 10000
 +      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 +      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 +    producer:
