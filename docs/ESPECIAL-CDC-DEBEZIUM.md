@@ -43,7 +43,7 @@ Con poco volumen, el sondeo sigue siendo una opción válida.
 | Permisos de más | Usuario `debezium` propio: replica y solo lee la outbox | `preparar-bd.sql` |
 | La contraseña queda a la vista en la API de Connect | Se lee del entorno (`${env:...}`) | `shopping-outbox.json` |
 | La tabla crece sin fin | `OutboxCleaner` borra cada noche lo que tiene más de 7 días | `application.yml` |
-| Los reinicios borran facturas o mensajes | Semilla que se inserta una vez y volumen para Kafka | `data.sql`, `docker-compose.yml` |
+| Un reinicio borra los mensajes o los offsets de Debezium | Volumen para Kafka | `docker-compose.yml` |
 
 ## Qué cambiar al desplegar de verdad
 
