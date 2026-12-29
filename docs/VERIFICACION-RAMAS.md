@@ -99,3 +99,18 @@ verificó en el commit `f90f45a`: pasan los 19 tests y el sistema completo se pr
 
 No se probaron varios nodos de Kafka o Connect, el límite de 1 GB de WAL ni las alertas `ReplicationSlotWalHigh` y
 `DebeziumConnectorDown`.
+
+## Arreglo posterior: las facturas sobreviven a los reinicios
+
+Hecho el 28 de diciembre de 2026. `data.sql` de `shopping-service` borraba todas las facturas en cada arranque y volvía a
+numerarlas desde 100. Ahora la factura de ejemplo se inserta una sola vez. El arreglo está en todas las ramas desde
+`t1_episodio_05_final`, bases incluidas, así que no aparece como cambio de ningún episodio posterior.
+
+- **Tests:** solo los de `shopping-service`, el único módulo que cambia, en las 16 ramas finales desde T1 · 7. Todos pasan.
+- **Reinicio real:** el servicio arrancado dos veces sobre la misma base PostgreSQL, en `t1_episodio_06_final`
+  (`8c71d8d`) y `especial_ia_final` (`d1eb48b`): las facturas creadas se conservan y la numeración sigue.
+- **H2:** `t1_episodio_05_final` (`533177d`) arranca con la factura de ejemplo y crea la 100. Ahí la base está en
+  memoria, así que se vacía al apagar.
+
+`product-service` y `customer-service` no se tocaron: `product-service` sigue restaurando su catálogo, y con él el stock, en
+cada arranque.
