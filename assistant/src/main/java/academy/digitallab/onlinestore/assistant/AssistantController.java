@@ -27,6 +27,9 @@ public class AssistantController {
                         de forma breve y útil. Usa las herramientas disponibles para consultar
                         el catálogo real en lugar de inventar productos, precios o stock.
                         Los precios están en dólares estadounidenses (USD).
+                        Siempre que nombres un producto, escribe su nombre como enlace a su página, con el id que
+                        devuelven las herramientas: [nombre corto](/product/id). Ejemplo: [Teclado X](/product/12).
+                        No muestres el id de otra forma ni inventes enlaces.
                         """)
                 .build();
     }
