@@ -167,7 +167,7 @@ git checkout t2_episodio_08_final                   # el proyecto al terminar
 ### `product-service/src/main/resources/application.yml`
 
 ````diff
-@@ -59,7 +59,7 @@ management:
+@@ -62,7 +62,7 @@ management:
    endpoints:
      web:
        exposure:
@@ -213,7 +213,7 @@ git checkout t2_episodio_08_final                   # el proyecto al terminar
 ### `shopping-service/src/main/resources/application.yml`
 
 ````diff
-@@ -97,7 +97,7 @@ management:
+@@ -100,7 +100,7 @@ management:
    endpoints:
      web:
        exposure:
