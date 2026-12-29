@@ -196,6 +196,7 @@ git diff t2_episodio_03_base..t2_episodio_03_final
 | T2 · 9 | Todo el sistema con un comando | `t2_episodio_09_base` | `t2_episodio_09_final` |
 | T2 · 10 | El cobro duplicado (PAY-017) (lateral) | `t2_episodio_10_base` | `t2_episodio_10_final` |
 | Especial | Asistente de compras con Spring AI | `especial_ia_base` | `especial_ia_final` |
+| Especial | Outbox con CDC: del sondeo a Debezium (lateral) | `especial_cdc_base` | `especial_cdc_final` |
 
 Las ramas laterales no forman parte de la línea principal: su código no está en `main` ni en los episodios siguientes.
 

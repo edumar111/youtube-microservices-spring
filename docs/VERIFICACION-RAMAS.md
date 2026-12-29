@@ -82,3 +82,20 @@ cuando falta stock del segundo. Este humo cubre también el arreglo anterior.
 | `t2_episodio_09_final` | `d055b30` | 17 | Pasa |
 | `t2_episodio_10_final` | `fdc1ad7` | 26 | Pasa |
 | `especial_ia_final` | `0ee1f90` | 20 | Pasa |
+
+## Especial: outbox con Debezium
+
+Hecho el 28 de diciembre de 2026. `especial_cdc_final` sale de T2 · 9 y es lateral: su código no está en `main`. El código se
+verificó en el commit `f90f45a`: pasan los 19 tests y el sistema completo se probó con Compose, por Kong.
+
+| Prueba | Resultado |
+| --- | --- |
+| Factura con stock y factura sin stock en el segundo ítem | `CONFIRMED` y `CANCELLED`, sin descuentos parciales |
+| Compra con Kafka Connect caído | Se acepta en `PENDING` y pasa a `CONFIRMED` al volver Connect |
+| Slot perdido y recreado | Se republican los 4 eventos y el stock no se descuenta dos veces |
+| Reinicio de `shopping-service` y apagado completo sin borrar volúmenes | Las facturas se conservan y las nuevas se confirman |
+| Base que venía del sondeo | Se quita `sent`, se borran los eventos enviados y se conservan los pendientes |
+| Alertas con Connect caído | Saltan `InstanceDown` y `ReplicationSlotInactive` |
+
+No se probaron varios nodos de Kafka o Connect, el límite de 1 GB de WAL ni las alertas `ReplicationSlotWalHigh` y
+`DebeziumConnectorDown`.

@@ -104,6 +104,7 @@ Línea principal: cada final es la base del siguiente. "Original" es el número 
 | T2 · 9 | Todo el sistema con un comando | 14 y 16 | `docker-compose.all.yml`, `Makefile`, y todo lo que `main` añadió para la tienda: cliente PKCE `store-spa`, CORS en Kong, catálogo público, página de login, catálogo de 593 productos e `imageUrl`. Es `main` sin el módulo `assistant` | Quitar de `main` |
 | T2 · 10 | El cobro duplicado (PAY-017) | — | Rama **lateral** desde T2 · 9 final: `payment-service` con un proveedor de pagos simulado que cobra y pierde la respuesta | **Diseñar con Eduardo** antes de escribir. Fuera de la primera pasada |
 | Especial | Asistente de compras con Spring AI | 15 | Base = T2 · 9 final. Final = `main`: módulo `assistant`, ruta en Kong, `docker-compose.assistant.yml` | Igual a `main` |
+| Especial | Outbox con CDC: del sondeo a Debezium | — | Rama **lateral** desde T2 · 9 final: Debezium sustituye a `OutboxRelay`. Añadido el 28 de diciembre de 2026, fuera del plan inicial | Hecho |
 
 Total: 16 estados en la línea principal y 2 ramas laterales. De los 16, hay 5 que no existen hoy en ninguna parte y hay que escribir (T1 · 2, T1 · 5, T1 · 9, T2 · 1 y T2 · 2); el resto sale de quitarle a `main` lo que sobra.
 
