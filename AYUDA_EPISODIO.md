@@ -29,7 +29,7 @@ git checkout especial_ia_final                   # el proyecto al terminar
 | nuevo | `assistant/pom.xml` | 71 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantApplication.java` | 17 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantConfig.java` | 22 | 0 |
-| nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantController.java` | 49 | 0 |
+| nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantController.java` | 52 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/AssistantDisabledController.java` | 30 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/LlmToggleEnvironmentPostProcessor.java` | 26 | 0 |
 | nuevo | `assistant/src/main/java/academy/digitallab/onlinestore/assistant/ProductTools.java` | 84 | 0 |
@@ -470,6 +470,9 @@ public class AssistantController {
                         de forma breve y útil. Usa las herramientas disponibles para consultar
                         el catálogo real en lugar de inventar productos, precios o stock.
                         Los precios están en dólares estadounidenses (USD).
+                        Siempre que nombres un producto, escribe su nombre como enlace a su página, con el id que
+                        devuelven las herramientas: [nombre corto](/product/id). Ejemplo: [Teclado X](/product/12).
+                        No muestres el id de otra forma ni inventes enlaces.
                         """)
                 .build();
     }
