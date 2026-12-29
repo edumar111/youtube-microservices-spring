@@ -26,7 +26,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 | nuevo | `Makefile` | 30 | 0 |
 | modificado | `README.md` | 115 | 4 |
 | modificado | `auth-server/pom.xml` | 5 | 0 |
-| modificado | `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/config/AuthorizationServerConfig.java` | 47 | 3 |
+| modificado | `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/config/AuthorizationServerConfig.java` | 54 | 3 |
 | nuevo | `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/web/LoginController.java` | 17 | 0 |
 | nuevo | `auth-server/src/main/resources/templates/login.html` | 61 | 0 |
 | nuevo | `data/README.md` | 39 | 0 |
@@ -205,10 +205,11 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/config/AuthorizationServerConfig.java`
 
 ````diff
-@@ -23,14 +23,19 @@ import org.springframework.security.config.annotation.web.configuration.OAuth2Au
+@@ -23,14 +23,21 @@ import org.springframework.security.config.annotation.web.configuration.OAuth2Au
  import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
  import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
  import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
++import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 +import org.springframework.security.oauth2.core.oidc.OidcScopes;
  import org.springframework.security.provisioning.InMemoryUserDetailsManager;
  import org.springframework.security.web.SecurityFilterChain;
@@ -221,11 +222,12 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
  import java.security.KeyPairGenerator;
  import java.security.interfaces.RSAPrivateKey;
  import java.security.interfaces.RSAPublicKey;
++import java.time.Duration;
 +import java.util.List;
  import java.util.UUID;
  
  /**
-@@ -52,6 +57,8 @@ public class AuthorizationServerConfig {
+@@ -52,6 +59,8 @@ public class AuthorizationServerConfig {
                  .securityMatcher(authorizationServer.getEndpointsMatcher())
                  .with(authorizationServer, server -> server.oidc(Customizer.withDefaults()))
                  .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
@@ -234,7 +236,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
                  .csrf(csrf -> csrf.ignoringRequestMatchers(authorizationServer.getEndpointsMatcher()))
                  .exceptionHandling(e -> e.authenticationEntryPoint(
                          new LoginUrlAuthenticationEntryPoint("/login")));
-@@ -64,9 +71,11 @@ public class AuthorizationServerConfig {
+@@ -64,9 +73,11 @@ public class AuthorizationServerConfig {
      public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
          http
                  .authorizeHttpRequests(auth -> auth
@@ -248,7 +250,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
          return http.build();
      }
  
-@@ -100,7 +109,42 @@ public class AuthorizationServerConfig {
+@@ -100,7 +111,47 @@ public class AuthorizationServerConfig {
                  .scope("invoice.write")
                  .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
                  .build();
@@ -272,6 +274,11 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 +                .clientSettings(ClientSettings.builder()
 +                        .requireProofKey(true)              // PKCE obligatorio
 +                        .requireAuthorizationConsent(false)
++                        .build())
++                // La sesión de la tienda dura 1 hora (por defecto, 5 minutos). Un cliente público no
++                // recibe refresh token, así que al caducar hay que volver a iniciar sesión.
++                .tokenSettings(TokenSettings.builder()
++                        .accessTokenTimeToLive(Duration.ofHours(1))
 +                        .build())
 +                .build();
 +
