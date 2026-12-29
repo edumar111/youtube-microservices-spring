@@ -137,3 +137,11 @@ volumen `kafkadata`, como ya hacía `especial_cdc_final`, y los consumidores usa
   reiniciar todos los contenedores y hacer `down` y `up`. Con `down -v` vuelve el catálogo original.
 
 En las demás ramas solo se validó la configuración de Compose.
+
+## Arreglo posterior: la sesión de la tienda dura 1 hora
+
+Hecho el 29 de diciembre de 2026, en `main`, en las ramas desde `t2_episodio_09_final` y en `16-frontend`, las únicas con el cliente
+`store-spa`. El token duraba 5 minutos y, sin refresh token, la sesión se cerraba en mitad de una compra.
+
+- **Compilación:** `auth-server` en las 4 ramas finales y en `16-frontend`. Este módulo no tiene tests.
+- **Login real, con el código de `main`:** el token de `store-spa` dura 1 hora y el de `store-client` sigue en 5 minutos.
