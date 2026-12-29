@@ -98,6 +98,37 @@ def sql_str(s):
     return "'" + s.replace("'", "''") + "'"
 
 
+def seed_sql(categories, cat_id, tuples, restart_at):
+    """Semilla de Docker: carga el catálogo una sola vez y conserva los datos en los reinicios."""
+    # La semilla demo (data.sql) solo usa los ids 1 a 3 y los productos nuevos empiezan en 100:
+    # si existe el producto 4, el catálogo ya se cargó.
+    pending = "NOT EXISTS (SELECT 1 FROM tbl_products WHERE id = 4)"
+    columns = "id, name, description, stock, price, status, create_at, image_url, category_id"
+    lines = [
+        "-- Catálogo generado por scripts/catalog/generate_catalog_sql.py. Semilla del perfil docker (PostgreSQL).",
+        f"-- Productos: {len(tuples)} · Categorías: {len(categories)}",
+        "-- Se carga una sola vez: los productos nuevos, el stock y la numeración sobreviven a los reinicios.",
+        "-- Si la base tenía la semilla demo, la reemplaza. El producto 4 solo existe en este catálogo.",
+        f"DELETE FROM tbl_products WHERE {pending};",
+        f"DELETE FROM tbl_categories WHERE {pending};",
+    ]
+    for name in categories:
+        lines.append(f"INSERT INTO tbl_categories (id, name) SELECT {cat_id[name]}, {sql_str(name)} WHERE {pending};")
+    lines += [
+        "",
+        f"INSERT INTO tbl_products ({columns})",
+        f"SELECT {columns} FROM (VALUES",
+        ",\n".join(tuples),
+        f") AS catalogo ({columns})",
+        f"WHERE {pending};",
+        "",
+        f"-- Los productos nuevos se numeran desde {restart_at}. Solo se adelanta la secuencia, nunca se retrocede.",
+    ]
+    for table in ("tbl_categories", "tbl_products"):
+        lines.append(f"SELECT setval('{table}_id_seq', {restart_at}, false) FROM {table}_id_seq WHERE last_value < {restart_at};")
+    return "\n".join(lines) + "\n"
+
+
 def main():
     # Por defecto, fuente y salida en la carpeta data/ del repo (independiente del cwd).
     data_dir = Path(__file__).resolve().parents[2] / "data"
@@ -135,10 +166,10 @@ def main():
     cat_id = {name: i + 1 for i, name in enumerate(sorted(categories))}
     restart_at = 100000  # las secuencias arrancan muy por encima de las semillas
 
-    # --- SQL idempotente (DELETE + inserts + RESTART): sirve como carga manual y como semilla ---
+    # --- Carga manual (DELETE + inserts + RESTART): deja el catálogo como recién generado ---
     lines = [
         "-- Catálogo generado desde el Excel de Temu. Idempotente: puede ejecutarse varias veces.",
-        "-- Se usa como carga manual (psql) y como semilla del runtime en Docker (data-catalog.sql).",
+        "-- Carga manual (psql). ¡Borra los productos y el stock actuales! La semilla de Docker es data-catalog.sql.",
         f"-- Productos: {len(products)} · Categorías: {len(categories)} · Filas omitidas: {skipped}",
         "DELETE FROM tbl_products;",
         "DELETE FROM tbl_categories;",
@@ -165,7 +196,7 @@ def main():
 
     # También como semilla en el classpath de product-service (perfil docker).
     seed = Path(__file__).resolve().parents[2] / "product-service" / "src" / "main" / "resources" / "data-catalog.sql"
-    seed.write_text(sql, encoding="utf-8")
+    seed.write_text(seed_sql(sorted(categories), cat_id, tuples, restart_at), encoding="utf-8")
 
     print(f"OK · productos={len(products)} categorías={sorted(categories)} omitidas={skipped}")
     print(f"  -> {out/'catalog_import.sql'}")
