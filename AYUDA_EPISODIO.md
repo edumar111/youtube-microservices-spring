@@ -46,11 +46,11 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 | modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/entity/ProductEntity.java` | 11 | 0 |
 | modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/config/SecurityConfig.java` | 13 | 3 |
 | modificado | `product-service/src/main/resources/application.yml` | 13 | 0 |
-| nuevo | `product-service/src/main/resources/data-catalog.sql` | 605 | 0 |
+| nuevo | `product-service/src/main/resources/data-catalog.sql` | 610 | 0 |
 | modificado | `product-service/src/main/resources/schema.sql` | 4 | 0 |
 | modificado | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSecurityWebTest.java` | 21 | 10 |
 | nuevo | `scripts/catalog/README.md` | 78 | 0 |
-| nuevo | `scripts/catalog/generate_catalog_sql.py` | 177 | 0 |
+| nuevo | `scripts/catalog/generate_catalog_sql.py` | 208 | 0 |
 
 ## Código que se modifica
 
@@ -553,8 +553,8 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 +
 +---
 +# Perfil de runtime en Docker: usa el CATÁLOGO real (593 productos) como semilla en vez de la
-+# demo. Se activa junto con 'postgres' (SPRING_PROFILES_ACTIVE=postgres,docker). Es idempotente,
-+# así que el catálogo queda cargado de forma permanente (sobrevive reinicios). Los tests siguen
++# demo. Se activa junto con 'postgres' (SPRING_PROFILES_ACTIVE=postgres,docker). Se carga una
++# sola vez: los productos nuevos y el stock sobreviven a los reinicios. Los tests siguen
 +# usando solo 'postgres' con la semilla demo (data.sql).
 +spring:
 +  config:
@@ -799,12 +799,12 @@ docker exec -i "$PG" psql -U store -d productdb -tAc "SELECT count(*) FROM tbl_p
 
 Luego abre la tienda (http://localhost:4200) y verás el catálogo cargado.
 
-> El script crea las categorías si no existen y agrega los 593 productos (una sola transacción).
+> ⚠️ El script **borra los productos y categorías actuales** y carga los 593 del catálogo, con su stock inicial.
 
 ## Permanencia
 En Docker (`make up`), product-service usa el perfil `postgres,docker` y carga `data-catalog.sql`
-(este mismo catálogo) como semilla **idempotente** en cada arranque → el catálogo queda **permanente**
-y se re-crea igual tras cualquier reinicio (sin duplicados). La semilla demo de 3 productos solo se usa
+(este mismo catálogo) solo en el primer arranque → los productos nuevos y el stock **se conservan** al
+reiniciar. Para volver al catálogo original, usa `make down` (borra los datos) y `make up`. La semilla demo de 3 productos solo se usa
 en los tests y en el perfil `local` (H2).
 
 ## ¿Cómo se generaron estos archivos?
@@ -863,7 +863,7 @@ git show t2_episodio_09_final:docs/TDD-vs-TESTCONTAINERS.md
 
 ### `product-service/src/main/resources/data-catalog.sql`
 
-Tiene 605 líneas. Para verlo completo:
+Tiene 610 líneas. Para verlo completo:
 
 ```bash
 git show t2_episodio_09_final:product-service/src/main/resources/data-catalog.sql
@@ -937,16 +937,16 @@ Validado con `ROLLBACK`: inserta 593 productos sin errores.
 ## Permanencia (resuelto)
 
 El catálogo queda **permanente automáticamente**: el generador escribe además
-`product-service/src/main/resources/data-catalog.sql` (idempotente). En Docker, product-service arranca
+`product-service/src/main/resources/data-catalog.sql`. En Docker, product-service arranca
 con el perfil **`postgres,docker`** (`SPRING_PROFILES_ACTIVE`), que fija
-`spring.sql.init.data-locations=classpath:data-catalog.sql` → carga el catálogo en cada arranque sin
-duplicar (DELETE + insert + `ALTER … RESTART WITH 100000`). Verificado: 593 productos que se mantienen
-tras reiniciar el servicio.
+`spring.sql.init.data-locations=classpath:data-catalog.sql` → carga el catálogo en el primer
+arranque. En los siguientes no toca nada: los productos nuevos y el stock se conservan. Para volver al catálogo
+original, borra los volúmenes (`make down`) o ejecuta `data/catalog_import.sql`.
 
 - **Tests y perfil `local` (H2):** siguen usando la semilla demo (`data.sql`, 3 productos). Los tests
   (`ProductServiceIntegrationTest`) esperan esos 3.
 - **Regenerar** el catálogo actualiza a la vez `data/*` y `data-catalog.sql`; hay que reconstruir la
-  imagen de product-service para que tome el nuevo `data-catalog.sql`.
+  imagen de product-service para que tome el nuevo `data-catalog.sql`, y borrar los volúmenes para que se cargue.
 
 Para un catálogo más rico (imagen, rating, precio lista, descuento), habría que **extender el esquema y
 el dominio** de product-service con esos campos — es una mejora aparte (los datos ya están en el JSON).
@@ -954,7 +954,7 @@ el dominio** de product-service con esos campos — es una mejora aparte (los da
 
 ### `scripts/catalog/generate_catalog_sql.py`
 
-Tiene 177 líneas. Para verlo completo:
+Tiene 208 líneas. Para verlo completo:
 
 ```bash
 git show t2_episodio_09_final:scripts/catalog/generate_catalog_sql.py
