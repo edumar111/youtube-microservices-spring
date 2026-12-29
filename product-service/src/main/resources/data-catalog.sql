@@ -1,12 +1,14 @@
--- Catálogo generado desde el Excel de Temu. Idempotente: puede ejecutarse varias veces.
--- Se usa como carga manual (psql) y como semilla del runtime en Docker (data-catalog.sql).
--- Productos: 593 · Categorías: 2 · Filas omitidas: 0
-DELETE FROM tbl_products;
-DELETE FROM tbl_categories;
-INSERT INTO tbl_categories (id, name) VALUES (1, 'Computación');
-INSERT INTO tbl_categories (id, name) VALUES (2, 'TI / Redes');
+-- Catálogo generado por scripts/catalog/generate_catalog_sql.py. Semilla del perfil docker (PostgreSQL).
+-- Productos: 593 · Categorías: 2
+-- Se carga una sola vez: los productos nuevos, el stock y la numeración sobreviven a los reinicios.
+-- Si la base tenía la semilla demo, la reemplaza. El producto 4 solo existe en este catálogo.
+DELETE FROM tbl_products WHERE NOT EXISTS (SELECT 1 FROM tbl_products WHERE id = 4);
+DELETE FROM tbl_categories WHERE NOT EXISTS (SELECT 1 FROM tbl_products WHERE id = 4);
+INSERT INTO tbl_categories (id, name) SELECT 1, 'Computación' WHERE NOT EXISTS (SELECT 1 FROM tbl_products WHERE id = 4);
+INSERT INTO tbl_categories (id, name) SELECT 2, 'TI / Redes' WHERE NOT EXISTS (SELECT 1 FROM tbl_products WHERE id = 4);
 
-INSERT INTO tbl_products (id, name, description, stock, price, status, create_at, image_url, category_id) VALUES
+INSERT INTO tbl_products (id, name, description, stock, price, status, create_at, image_url, category_id)
+SELECT id, name, description, stock, price, status, create_at, image_url, category_id FROM (VALUES
   (1, 'Rechargeable Wireless Mouse Designed for Computers, Featuring an Ergonomic USB Design, Silent Operation, And RGB , Suitable for Laptops, Pcs, And Ipads', 'Rechargeable Wireless Mouse Designed for Computers, Featuring an Ergonomic USB Design, Silent Operation, And RGB , Suitable for Laptops, Pcs, And Ipads', 100, 3.87, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/product/Fancyalgo/VirtualModelMatting/7991d4215c77f1371226034836f8747d.jpg', 1),
   (2, '4/7 Port USB 2.0 Hub (USB-) - 480Mbps External USB Adapter with Individual Switches, USB-A/ Ports for PC, Laptop, Desktop Computer - Multi-Device Expansion ( )', '4/7 Port USB 2.0 Hub (USB-) - 480Mbps External USB Adapter with Individual Switches, USB-A/ Ports for PC, Laptop, Desktop Computer - Multi-Device Expansion ( )', 100, 2.5, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/product/Fancyalgo/VirtualModelMatting/d1bca18da3f96987481b25708625b228.jpg', 1),
   (3, 'Rechargeable LED Backlit Wireless Mouse, Ultra-Thin 2.4G/5.2 Silent Portable USB Optical Gaming Mouse, Compatible with Laptop/Desktop/Tablet, Design, 500mAh Battery, Type-C Charging, No Charger Included, Computer Accessory | Design | Type C Charging Port,', 'Rechargeable LED Backlit Wireless Mouse, Ultra-Thin 2.4G/5.2 Silent Portable USB Optical Gaming Mouse, Compatible with Laptop/Desktop/Tablet, Design, 500mAh Battery, Type-C Charging, No Charger Included, Computer Accessory | Design | Type C Charging Port, Mouse Accessories', 100, 3.87, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/product/fancy/203cd544-890e-4743-b8fb-ca24df1aac6a.jpg', 1),
@@ -599,7 +601,10 @@ INSERT INTO tbl_products (id, name, description, stock, price, status, create_at
   (590, 'Wifi Booster Repeater, 4-Antenna Wifi Extender, Through- Network Amplifier (Enhances Coverage And ), Wifi Extender Booster, Office Network Upgrade, Versatile Placement, Home Wifi Extension', 'Wifi Booster Repeater, 4-Antenna Wifi Extender, Through- Network Amplifier (Enhances Coverage And ), Wifi Extender Booster, Office Network Upgrade, Versatile Placement, Home Wifi Extension', 100, 5.7, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/product/open/901a7319b173448a85d0686a186d2efb-goods.jpeg', 2),
   (591, 'RP-BE58 BE3600 WiFi 7 Dual-Band Range Extender (Refurbished)', 'RP-BE58 BE3600 WiFi 7 Dual-Band Range Extender (Refurbished)', 100, 52.4, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/local-goods-image/778f8d70/6d6eac4b-18cb-42cb-bd64-9b1de44c13b0.jpeg', 2),
   (592, '870 Series WiFi 7 Mesh System (RBE873) - Router + 2 Satellite Extenders, Security Features, Up to 21 , Covers Up to 9,000 ., 150 Devices, 10 Gig Internet Port, BE21000 (Refurbished)', '870 Series WiFi 7 Mesh System (RBE873) - Router + 2 Satellite Extenders, Security Features, Up to 21 , Covers Up to 9,000 ., 150 Devices, 10 Gig Internet Port, BE21000 (Refurbished)', 100, 865.92, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/local-goods-image/217a7c0000/8f74e6ed-baee-43bd-9054-be20b970c194_1081x1081.jpeg.format.jpg', 2),
-  (593, 'RP-BE58 BE3600 WiFi 7 Dual-Band Range Extender, Compatible Mesh Repeater, Wireless Booster for Seamless Coverage ( )', 'RP-BE58 BE3600 WiFi 7 Dual-Band Range Extender, Compatible Mesh Repeater, Wireless Booster for Seamless Coverage ( )', 100, 68.87, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/local-goods-image/523fd251/01dc3726-4046-454c-8756-bef5c1dd0af6.jpeg', 2);
+  (593, 'RP-BE58 BE3600 WiFi 7 Dual-Band Range Extender, Compatible Mesh Repeater, Wireless Booster for Seamless Coverage ( )', 'RP-BE58 BE3600 WiFi 7 Dual-Band Range Extender, Compatible Mesh Repeater, Wireless Booster for Seamless Coverage ( )', 100, 68.87, 'CREATED', CURRENT_DATE, 'https://img.kwcdn.com/local-goods-image/523fd251/01dc3726-4046-454c-8756-bef5c1dd0af6.jpeg', 2)
+) AS catalogo (id, name, description, stock, price, status, create_at, image_url, category_id)
+WHERE NOT EXISTS (SELECT 1 FROM tbl_products WHERE id = 4);
 
-ALTER TABLE tbl_categories ALTER COLUMN id RESTART WITH 100000;
-ALTER TABLE tbl_products ALTER COLUMN id RESTART WITH 100000;
+-- Los productos nuevos se numeran desde 100000. Solo se adelanta la secuencia, nunca se retrocede.
+SELECT setval('tbl_categories_id_seq', 100000, false) FROM tbl_categories_id_seq WHERE last_value < 100000;
+SELECT setval('tbl_products_id_seq', 100000, false) FROM tbl_products_id_seq WHERE last_value < 100000;
