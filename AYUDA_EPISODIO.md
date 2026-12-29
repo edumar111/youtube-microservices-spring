@@ -1,975 +1,817 @@
-# T2 · 9 — Todo el sistema con un comando
+# Especial — Outbox con CDC: del sondeo a Debezium
 
-- Rama base: `t2_episodio_09_base`
-- Rama final: `t2_episodio_09_final`
+- Rama base: `especial_cdc_base`
+- Rama final: `especial_cdc_final`
 
 ## Objetivo
 
-Reunir todo en `docker-compose.all.yml` y un `Makefile`, y preparar el backend para la tienda en Angular: cliente PKCE
-`store-spa`, CORS en Kong y en `auth-server`, catálogo público, página de login propia y catálogo de 593 productos con
-imagen.
+Publicar los eventos de la outbox sin consultar la tabla cada segundo. Debezium lee el log de transacciones de PostgreSQL
+(WAL) y los envía a Kafka; `OutboxRelay` y la columna `sent` desaparecen. La tabla outbox se queda, porque PostgreSQL y Kafka
+no comparten transacción.
+
+El capítulo lo deja preparado para producción: usuario con permisos mínimos, límite al WAL retenido, latido, métricas,
+alertas, limpieza de la tabla y pasos de recuperación. Están en `docs/ESPECIAL-CDC-DEBEZIUM.md`, en la rama final.
 
 > Los comentarios `Ep. N` del código usan la numeración original del curso, que no coincide con la de los videos.
 
 ## Cómo usar
 
 ```bash
-git checkout t2_episodio_09_base                    # el proyecto al empezar el video
-git diff t2_episodio_09_base..t2_episodio_09_final                # todo lo que cambia
-git checkout t2_episodio_09_final                   # el proyecto al terminar
+git checkout especial_cdc_base                    # el proyecto al empezar el video
+git diff especial_cdc_base..especial_cdc_final                # todo lo que cambia
+git checkout especial_cdc_final                   # el proyecto al terminar
 ```
 
 ## Archivos
 
 | Estado | Archivo | Añadidas | Quitadas |
 | --- | --- | ---: | ---: |
-| nuevo | `Makefile` | 30 | 0 |
-| modificado | `README.md` | 115 | 4 |
-| modificado | `auth-server/pom.xml` | 5 | 0 |
-| modificado | `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/config/AuthorizationServerConfig.java` | 47 | 3 |
-| nuevo | `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/web/LoginController.java` | 17 | 0 |
-| nuevo | `auth-server/src/main/resources/templates/login.html` | 61 | 0 |
-| nuevo | `data/README.md` | 39 | 0 |
-| nuevo | `data/catalog.json` | 7118 | 0 |
-| nuevo | `data/catalog_import.sql` | 605 | 0 |
-| nuevo | `data/temu_productos_TI_computacion_593.xlsx` | - | - |
-| nuevo | `docker-compose.all.yml` | 8 | 0 |
-| modificado | `docker-compose.yml` | 2 | 1 |
-| nuevo | `docs/PLAN-IMPLEMENTACION.md` | 187 | 0 |
-| nuevo | `docs/TDD-vs-TESTCONTAINERS.md` | 165 | 0 |
-| modificado | `kong/kong.yml` | 21 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/Product.java` | 5 | 4 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java` | 2 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/in/web/WebMapper.java` | 3 | 1 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/in/web/dto/ProductDtos.java` | 2 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/ProductPersistenceMapper.java` | 2 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/entity/ProductEntity.java` | 11 | 0 |
-| modificado | `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/config/SecurityConfig.java` | 13 | 3 |
-| modificado | `product-service/src/main/resources/application.yml` | 13 | 0 |
-| nuevo | `product-service/src/main/resources/data-catalog.sql` | 605 | 0 |
-| modificado | `product-service/src/main/resources/schema.sql` | 4 | 0 |
-| modificado | `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSecurityWebTest.java` | 21 | 10 |
-| nuevo | `scripts/catalog/README.md` | 78 | 0 |
-| nuevo | `scripts/catalog/generate_catalog_sql.py` | 177 | 0 |
+| modificado | `README.md` | 2 | 0 |
+| nuevo | `debezium/Dockerfile` | 9 | 0 |
+| nuevo | `debezium/jmx-exporter.yml` | 12 | 0 |
+| nuevo | `debezium/preparar-bd.sh` | 8 | 0 |
+| nuevo | `debezium/preparar-bd.sql` | 38 | 0 |
+| nuevo | `debezium/registrar-conector.sh` | 14 | 0 |
+| nuevo | `debezium/shopping-outbox.json` | 36 | 0 |
+| modificado | `docker-compose.observability.yml` | 11 | 0 |
+| modificado | `docker-compose.yml` | 75 | 0 |
+| nuevo | `docs/ESPECIAL-CDC-DEBEZIUM.md` | 88 | 0 |
+| modificado | `observability/prometheus/alerts.yml` | 30 | 0 |
+| modificado | `observability/prometheus/prometheus.yml` | 7 | 0 |
+| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/port/out/OutboxPort.java` | 2 | 1 |
+| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/service/InvoiceService.java` | 7 | 3 |
+| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/OutboxJpaRepository.java` | 6 | 2 |
+| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/entity/OutboxEventEntity.java` | 2 | 13 |
+| modificado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/config/SagaConfig.java` | 1 | 1 |
+| nuevo | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/OutboxCleaner.java` | 42 | 0 |
+| eliminado | `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/OutboxRelay.java` | 0 | 58 |
+| modificado | `shopping-service/src/main/resources/application.yml` | 4 | 2 |
+| modificado | `shopping-service/src/main/resources/data.sql` | 10 | 12 |
+| modificado | `shopping-service/src/main/resources/schema.sql` | 4 | 4 |
+| nuevo | `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/OutboxCdcTest.java` | 159 | 0 |
+| modificado | `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/ShoppingServiceIntegrationTest.java` | 11 | 2 |
 
 ## Código que se modifica
 
 ### `README.md`
 
 ````diff
-@@ -1,10 +1,121 @@
- # youtube-microservices-spring
+@@ -73,6 +73,7 @@ make down
+ | Grafana | http://localhost:3000 | dashboards (admin/admin) |
+ | PostgreSQL | localhost:5432 | store/store |
+ | Kafka | localhost:9092 | saga/outbox |
++| Kafka Connect (Debezium) | http://localhost:8083 | estado del conector; solo desde este equipo |
  
- Código del curso **"Microservicios Modernos con Spring Boot 4 y Java 25"** — Digital Lab Academy (Eduardo Marchena).
-+Tienda online (product · customer · shopping) con arquitectura hexagonal y un **frontend Angular**.
+ **Token de servicio (client_credentials):** `make token`
  
--Esta rama es un punto del curso. Abre **`AYUDA_EPISODIO.md`**: explica el episodio, el código que cambia y cómo probarlo.
-+- **Backend (este repo):** https://github.com/edumar111/youtube-microservices-spring
-+- **Frontend (Angular):** https://github.com/edumar111/youtube-frontend-angular
+@@ -112,6 +113,7 @@ Cada microservicio usa **arquitectura hexagonal**: `domain` (modelos, puertos, c
+ ## 📚 Documentación
+ Ver la carpeta [`docs/`](docs/):
+ - `PLAN-IMPLEMENTACION.md` — plan completo de la migración (ep. 1–15).
++- [`ESPECIAL-CDC-DEBEZIUM.md`](docs/ESPECIAL-CDC-DEBEZIUM.md) — outbox con Debezium: por qué, producción y qué hacer si falla.
+ - `TDD-vs-TESTCONTAINERS.md` — tests: unitarios vs integración; TDD vs Testcontainers.
  
--**Requisitos:** JDK 25 (exporta `JAVA_HOME`). No necesitas instalar Maven: usa `./mvnw`. Docker hace falta a partir del
--episodio de Docker y Compose.
-+**Stack:** Java 25 · Spring Boot 4.0.x · Maven · PostgreSQL · Docker/Compose · Testcontainers ·
-+Resilience4j · Kong · OpenTelemetry (Jaeger) · Spring Authorization Server · Kafka (Saga/Outbox) ·
-+Prometheus/Grafana · Angular 22.
- 
--El proyecto terminado está en la rama `main`.
-+---
-+
-+## 🚀 Levantar TODO el proyecto (paso a paso)
-+
-+### 0) Requisitos
-+- **JDK 25** (Temurin). Exporta `JAVA_HOME` a tu JDK 25 (solo para compilar/tests; no hace falta para Docker).
-+- **Docker** (Docker Desktop) corriendo.
-+- **Node 22** (para el frontend). Con nvm: `nvm install 22 && nvm use 22`.
-+- No necesitas Maven ni Angular CLI instalados: se usan `./mvnw` y la CLI local del frontend.
-+
-+### 1) Backend completo (microservicios + infraestructura)
-+Levanta Postgres, Authorization Server, Kafka, product/customer/shopping, Kong, Jaeger, Prometheus y Grafana:
-+```bash
-+cd youtube-microservices-spring
-+make up
-+# equivale a: docker compose -f docker-compose.all.yml up --build -d
-+make ps          # ver estado
-+```
-+> Primera vez: construye las imágenes (compila cada servicio dentro de su contenedor), tarda varios minutos.
-+
-+### 2) Frontend (Angular)
-+En **otra terminal**, clona/entra al repo del frontend y arráncalo:
-+```bash
-+git clone https://github.com/edumar111/youtube-frontend-angular
-+cd youtube-frontend-angular
-+nvm use 22
-+npm install
-+npm start                 # http://localhost:4200
-+```
-+
-+### 3) Probar la tienda
-+Abre **http://localhost:4200**:
-+1. **Navega y busca** el catálogo y **agrega al carrito** — todo **anónimo** (sin login).
-+2. Pulsa **"Ir a pagar"** → te pedirá **iniciar sesión** (login estilizado del Authorization Server).
-+3. Tras pagar verás la factura pasar de **PENDING → CONFIRMED** (saga con Kafka).
-+
-+**Credenciales de demo:** usuario `user` · contraseña `password`.
-+
-+### 4) Apagar todo
-+```bash
-+# backend
-+make down
-+# frontend: Ctrl+C en la terminal de 'npm start'
-+```
-+
-+---
-+
-+## 🌐 URLs y puertos
-+
-+| Servicio | URL | Notas |
-+|---|---|---|
-+| Frontend (Angular) | http://localhost:4200 | tienda |
-+| API Gateway (Kong) | http://localhost:8000 | entrada única a la API |
-+| Kong Admin | http://localhost:8001 | administración de Kong |
-+| Authorization Server | http://localhost:9000 | login OIDC (`/login`) |
-+| product-service | http://localhost:8091 | catálogo (GET público) |
-+| customer-service | http://localhost:8092 | clientes |
-+| shopping-service | http://localhost:8093 | facturación (saga) |
-+| Jaeger (trazas) | http://localhost:16686 | OpenTelemetry |
-+| Prometheus | http://localhost:9090 | métricas |
-+| Grafana | http://localhost:3000 | dashboards (admin/admin) |
-+| PostgreSQL | localhost:5432 | store/store |
-+| Kafka | localhost:9092 | saga/outbox |
-+
-+**Token de servicio (client_credentials):** `make token`
-+
-+---
-+
-+## ✅ Compilar y ejecutar los tests
-+
-+```bash
-+export JAVA_HOME=<ruta-a-tu-JDK-25>
-+./mvnw clean verify        # 5 módulos, tests de integración con Testcontainers (requiere Docker)
-+```
-+
-+## Ejecutar un servicio en local (sin Docker, perfil H2)
-+```bash
-+./mvnw -pl product-service spring-boot:run     # H2 en memoria, sin dependencias
-+```
-+
-+---
-+
-+## 🧭 Arquitectura (resumen)
-+
-+Cada microservicio usa **arquitectura hexagonal**: `domain` (modelos, puertos, casos de uso) aislado de
-+`infrastructure` (adaptadores REST y de persistencia). Decisiones canónicas: **sin Eureka** (DNS de Docker),
-+**sin Config Server** (config 12-Factor), **sin Feign** (RestClient + HTTP Interfaces), **sin Keycloak**
-+(Spring Authorization Server), **API Gateway = Kong**.
-+
-+| Módulo | Puerto | Responsabilidad |
-+|---|---|---|
-+| auth-server | 9000 | Emite JWT (OAuth2/OIDC) |
-+| product-service | 8091 | Catálogo (catálogo público; escrituras protegidas) |
-+| customer-service | 8092 | Clientes y regiones |
-+| shopping-service | 8093 | Facturación; saga + outbox |
-+
-+## 🌿 Ramas por episodio
-+`main` es el estado más avanzado. Hay una rama por episodio: `01-multimodulo` … `15-spring-ai` y `16-frontend`.
-+
-+## 📚 Documentación
-+Ver la carpeta [`docs/`](docs/):
-+- `PLAN-IMPLEMENTACION.md` — plan completo de la migración (ep. 1–15).
-+- `TDD-vs-TESTCONTAINERS.md` — tests: unitarios vs integración; TDD vs Testcontainers.
-+
-+## 🛠️ Solución de problemas
-+- **`make up` falla al construir:** asegúrate de que Docker está corriendo y hay espacio en disco.
-+- **Testcontainers no encuentra Docker / cuelgues:** exporta `DOCKER_CONFIG=/tmp/empty-docker-config` para evitar el credential helper.
-+- **El frontend no arranca:** usa Node 22 (`nvm use 22`); la CLI de Angular exige `^22.22.3 || ^24.15.0`.
-+- **El catálogo no carga en la web:** revisa que Kong (`:8000`) y product-service estén arriba (`make ps`).
+ ## 🛠️ Solución de problemas
 ````
 
-### `auth-server/pom.xml`
+### `docker-compose.observability.yml`
 
 ````diff
-@@ -24,6 +24,11 @@
-             <groupId>org.springframework.boot</groupId>
-             <artifactId>spring-boot-starter-web</artifactId>
-         </dependency>
-+        <!-- Página de login personalizada (estilo Temu) -->
-+        <dependency>
-+            <groupId>org.springframework.boot</groupId>
-+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
-+        </dependency>
-         <dependency>
-             <groupId>org.springframework.boot</groupId>
-             <artifactId>spring-boot-starter-actuator</artifactId>
-````
-
-### `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/config/AuthorizationServerConfig.java`
-
-````diff
-@@ -23,14 +23,19 @@ import org.springframework.security.config.annotation.web.configuration.OAuth2Au
- import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
- import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
- import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
-+import org.springframework.security.oauth2.core.oidc.OidcScopes;
- import org.springframework.security.provisioning.InMemoryUserDetailsManager;
- import org.springframework.security.web.SecurityFilterChain;
- import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
-+import org.springframework.web.cors.CorsConfiguration;
-+import org.springframework.web.cors.CorsConfigurationSource;
-+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+@@ -22,6 +22,17 @@ services:
+     ports:
+       - "9090:9090"
  
- import java.security.KeyPair;
- import java.security.KeyPairGenerator;
- import java.security.interfaces.RSAPrivateKey;
- import java.security.interfaces.RSAPublicKey;
-+import java.util.List;
- import java.util.UUID;
- 
- /**
-@@ -52,6 +57,8 @@ public class AuthorizationServerConfig {
-                 .securityMatcher(authorizationServer.getEndpointsMatcher())
-                 .with(authorizationServer, server -> server.oidc(Customizer.withDefaults()))
-                 .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
-+                // CORS para que la SPA (Angular) pueda hacer el intercambio de token (PKCE) y consultar JWKS.
-+                .cors(Customizer.withDefaults())
-                 .csrf(csrf -> csrf.ignoringRequestMatchers(authorizationServer.getEndpointsMatcher()))
-                 .exceptionHandling(e -> e.authenticationEntryPoint(
-                         new LoginUrlAuthenticationEntryPoint("/login")));
-@@ -64,9 +71,11 @@ public class AuthorizationServerConfig {
-     public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
-         http
-                 .authorizeHttpRequests(auth -> auth
--                        .requestMatchers("/actuator/health/**").permitAll()
-+                        .requestMatchers("/actuator/health/**", "/login").permitAll()
-                         .anyRequest().authenticated())
--                .formLogin(Customizer.withDefaults());
-+                .cors(Customizer.withDefaults())
-+                // Página de login personalizada (estilo de la tienda), servida por LoginController.
-+                .formLogin(form -> form.loginPage("/login").permitAll());
-         return http.build();
-     }
- 
-@@ -100,7 +109,42 @@ public class AuthorizationServerConfig {
-                 .scope("invoice.write")
-                 .clientSettings(ClientSettings.builder().requireAuthorizationConsent(false).build())
-                 .build();
--        return new InMemoryRegisteredClientRepository(storeClient);
++  # Especial CDC — métricas de PostgreSQL: cuánto WAL retiene el slot de Debezium
++  postgres-exporter:
++    image: prometheuscommunity/postgres-exporter:v0.20.1
++    environment:
++      DATA_SOURCE_URI: postgres:5432/shoppingdb?sslmode=disable
++      DATA_SOURCE_USER: monitor
++      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:-monitor}
++    depends_on:
++      debezium-db:
++        condition: service_completed_successfully
 +
-+        // Cliente público para la SPA Angular (Authorization Code + PKCE, sin secreto).
-+        RegisteredClient storeSpa = RegisteredClient.withId(UUID.randomUUID().toString())
-+                .clientId("store-spa")
-+                .clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
-+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
-+                .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)
-+                .redirectUri("http://localhost:4200")
-+                .redirectUri("http://localhost:4200/index.html")
-+                .postLogoutRedirectUri("http://localhost:4200")
-+                .scope(OidcScopes.OPENID)
-+                .scope(OidcScopes.PROFILE)
-+                .scope("product.read")
-+                .scope("customer.read")
-+                .scope("invoice.read")
-+                .scope("invoice.write")
-+                .clientSettings(ClientSettings.builder()
-+                        .requireProofKey(true)              // PKCE obligatorio
-+                        .requireAuthorizationConsent(false)
-+                        .build())
-+                .build();
-+
-+        return new InMemoryRegisteredClientRepository(storeClient, storeSpa);
-+    }
-+
-+    /** CORS para el origen de la SPA (Angular en http://localhost:4200). */
-+    @Bean
-+    public CorsConfigurationSource corsConfigurationSource() {
-+        CorsConfiguration config = new CorsConfiguration();
-+        config.setAllowedOrigins(List.of("http://localhost:4200"));
-+        config.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
-+        config.setAllowedHeaders(List.of("*"));
-+        config.setAllowCredentials(true);
-+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-+        source.registerCorsConfiguration("/**", config);
-+        return source;
-     }
- 
-     /** Fuente de claves JWK (RSA) para firmar los tokens. */
+   # Ep. 13 — Grafana (datasource y dashboard provisionados)
+   grafana:
+     image: grafana/grafana:11.4.0
 ````
 
 ### `docker-compose.yml`
 
 ````diff
-@@ -57,7 +57,8 @@ services:
-       context: .
-       dockerfile: product-service/Dockerfile
+@@ -6,6 +6,8 @@ services:
+ 
+   postgres:
+     image: postgres:17-alpine
++    # Especial CDC — WAL lógico para Debezium. Si se detiene, retiene como mucho 1 GB de WAL y no llena el disco.
++    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"]
      environment:
--      SPRING_PROFILES_ACTIVE: postgres
-+      # perfil docker => carga el catálogo real (593 productos) como semilla permanente
-+      SPRING_PROFILES_ACTIVE: postgres,docker
-       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/productdb
-       SPRING_DATASOURCE_USERNAME: store
-       SPRING_DATASOURCE_PASSWORD: store
-````
-
-### `kong/kong.yml`
-
-````diff
-@@ -11,6 +11,10 @@ services:
-         paths:
-           - /products
-         strip_path: false
-+      - name: categories
-+        paths:
-+          - /categories
-+        strip_path: false
+       POSTGRES_USER: store
+       POSTGRES_PASSWORD: store
+@@ -49,9 +51,81 @@ services:
+       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
++      # Los mensajes y los offsets de Debezium sobreviven a los reinicios
++      KAFKA_LOG_DIRS: /var/lib/kafka/data
++    volumes:
++      - kafkadata:/var/lib/kafka/data
+     ports:
+       - "9092:9092"
  
-   - name: customer-service
-     url: http://customer-service:8092
-@@ -38,6 +42,23 @@ plugins:
-     config:
-       minute: 60
-       policy: local
-+  # CORS para la SPA Angular (ep. 4 del mini-curso de frontend). Kong responde el preflight.
-+  - name: cors
-+    config:
-+      origins:
-+        - http://localhost:4200
-+      methods:
-+        - GET
-+        - POST
-+        - PUT
-+        - DELETE
-+        - OPTIONS
-+      headers:
-+        - Accept
-+        - Authorization
-+        - Content-Type
-+      credentials: true
-+      max_age: 3600
-   - name: correlation-id
-     config:
-       header_name: X-Request-Id
-````
-
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/model/Product.java`
-
-````diff
-@@ -14,22 +14,23 @@ public record Product(
-         Double price,
-         String status,
-         LocalDate createdAt,
-+        String imageUrl,
-         Category category
- ) {
- 
-     public Product withId(Long newId) {
--        return new Product(newId, name, description, stock, price, status, createdAt, category);
-+        return new Product(newId, name, description, stock, price, status, createdAt, imageUrl, category);
-     }
- 
-     public Product withStatus(String newStatus) {
--        return new Product(id, name, description, stock, price, newStatus, createdAt, category);
-+        return new Product(id, name, description, stock, price, newStatus, createdAt, imageUrl, category);
-     }
- 
-     public Product withStock(Double newStock) {
--        return new Product(id, name, description, newStock, price, status, createdAt, category);
-+        return new Product(id, name, description, newStock, price, status, createdAt, imageUrl, category);
-     }
- 
-     public Product withCreatedAt(LocalDate date) {
--        return new Product(id, name, description, stock, price, status, date, category);
-+        return new Product(id, name, description, stock, price, status, date, imageUrl, category);
-     }
- }
-````
-
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/domain/service/ProductService.java`
-
-````diff
-@@ -73,6 +73,7 @@ public class ProductService implements ProductUseCase {
-                 product.price(),
-                 "CREATED",
-                 LocalDate.now(),
-+                product.imageUrl(),
-                 product.category());
-         return productRepository.save(toCreate);
-     }
-@@ -89,6 +90,7 @@ public class ProductService implements ProductUseCase {
-                 changes.price() != null ? changes.price() : current.price(),
-                 current.status(),
-                 current.createdAt(),
-+                current.imageUrl(),
-                 current.category());
-         return productRepository.save(updated);
-     }
-````
-
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/in/web/WebMapper.java`
-
-````diff
-@@ -30,6 +30,7 @@ public class WebMapper {
-                 product.price(),
-                 product.status(),
-                 product.createdAt(),
-+                product.imageUrl(),
-                 toResponse(product.category()));
-     }
- 
-@@ -42,10 +43,11 @@ public class WebMapper {
-                 request.price(),
-                 null,
-                 null,
-+                request.imageUrl(),
-                 new Category(request.categoryId(), null));
-     }
- 
-     public Product toDomain(ProductUpdateRequest request) {
--        return new Product(null, request.name(), request.description(), null, request.price(), null, null, null);
-+        return new Product(null, request.name(), request.description(), null, request.price(), null, null, null, null);
-     }
- }
-````
-
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/in/web/dto/ProductDtos.java`
-
-````diff
-@@ -20,6 +20,7 @@ public final class ProductDtos {
-             String description,
-             @NotNull @PositiveOrZero Double stock,
-             @NotNull @PositiveOrZero Double price,
-+            String imageUrl,
-             @NotNull Long categoryId) {
-     }
- 
-@@ -37,6 +38,7 @@ public final class ProductDtos {
-             Double price,
-             String status,
-             LocalDate createdAt,
-+            String imageUrl,
-             CategoryResponse category) {
-     }
- }
-````
-
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/ProductPersistenceMapper.java`
-
-````diff
-@@ -39,6 +39,7 @@ public class ProductPersistenceMapper {
-                 entity.getPrice(),
-                 entity.getStatus(),
-                 entity.getCreateAt(),
-+                entity.getImageUrl(),
-                 toDomain(entity.getCategory()));
-     }
- 
-@@ -51,6 +52,7 @@ public class ProductPersistenceMapper {
-         entity.setPrice(product.price());
-         entity.setStatus(product.status());
-         entity.setCreateAt(product.createdAt());
-+        entity.setImageUrl(product.imageUrl());
-         entity.setCategory(toEntity(product.category()));
-         return entity;
-     }
-````
-
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/adapter/out/persistence/entity/ProductEntity.java`
-
-````diff
-@@ -32,6 +32,9 @@ public class ProductEntity {
-     @Column(name = "create_at")
-     private LocalDate createAt;
- 
-+    @Column(name = "image_url", length = 1000)
-+    private String imageUrl;
++  # Especial CDC — Debezium lee la outbox del WAL y la publica en Kafka
++  connect:
++    build:
++      context: .
++      dockerfile: debezium/Dockerfile
++    environment:
++      BOOTSTRAP_SERVERS: kafka:9092
++      GROUP_ID: onlinestore-connect
++      CONFIG_STORAGE_TOPIC: connect-configs
++      OFFSET_STORAGE_TOPIC: connect-offsets
++      STATUS_STORAGE_TOPIC: connect-status
++      # Con un solo broker no puede haber más de una copia; en producción, 3
++      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
++      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
++      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
++      OFFSET_FLUSH_INTERVAL_MS: 10000
++      HEAP_OPTS: -Xms256m -Xmx512m
++      # El conector lee la contraseña del entorno: no aparece en su configuración ni en la API REST
++      CONNECT_CONFIG_PROVIDERS: env
++      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
++      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: DEBEZIUM_DB_PASSWORD
++      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD:-debezium}
++    ports:
++      # La API REST no pide credenciales: solo se abre en este equipo
++      - "127.0.0.1:8083:8083"
++    healthcheck:
++      test: ["CMD", "curl", "-sf", "http://localhost:8083/connectors"]
++      interval: 5s
++      timeout: 5s
++      retries: 30
++    restart: unless-stopped
++    depends_on:
++      postgres:
++        condition: service_healthy
++      kafka:
++        condition: service_started
 +
-     @ManyToOne(fetch = FetchType.EAGER)
-     @JoinColumn(name = "category_id")
-     private CategoryEntity category;
-@@ -95,6 +98,14 @@ public class ProductEntity {
-         this.createAt = createAt;
-     }
++  # Crea el usuario, la publicación y la tabla de latido, y termina
++  debezium-db:
++    image: postgres:17-alpine
++    environment:
++      PGHOST: postgres
++      PGDATABASE: shoppingdb
++      PGUSER: store
++      PGPASSWORD: store
++      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD:-debezium}
++      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD:-monitor}
++    volumes:
++      - ./debezium:/debezium:ro
++    entrypoint: ["/debezium/preparar-bd.sh"]
++    restart: on-failure
++    depends_on:
++      postgres:
++        condition: service_healthy
++
++  # Registra el conector y termina
++  debezium-connector:
++    image: quay.io/debezium/connect:3.7.1.Final
++    volumes:
++      - ./debezium:/debezium:ro
++    entrypoint: ["/debezium/registrar-conector.sh"]
++    restart: on-failure
++    depends_on:
++      connect:
++        condition: service_healthy
++      debezium-db:
++        condition: service_completed_successfully
++
+   product-service:
+     build:
+       context: .
+@@ -124,3 +198,4 @@ services:
  
-+    public String getImageUrl() {
-+        return imageUrl;
-+    }
-+
-+    public void setImageUrl(String imageUrl) {
-+        this.imageUrl = imageUrl;
-+    }
-+
-     public CategoryEntity getCategory() {
-         return category;
-     }
+ volumes:
+   pgdata:
++  kafkadata:
 ````
 
-### `product-service/src/main/java/academy/digitallab/onlinestore/product/infrastructure/config/SecurityConfig.java`
+### `observability/prometheus/alerts.yml`
 
 ````diff
-@@ -2,14 +2,18 @@ package academy.digitallab.onlinestore.product.infrastructure.config;
- 
- import org.springframework.context.annotation.Bean;
- import org.springframework.context.annotation.Configuration;
-+import org.springframework.http.HttpMethod;
- import org.springframework.security.config.Customizer;
- import org.springframework.security.config.annotation.web.builders.HttpSecurity;
- import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
- import org.springframework.security.web.SecurityFilterChain;
+@@ -19,3 +19,33 @@ groups:
+         annotations:
+           summary: "Errores 5xx elevados en {{ $labels.job }}"
+           description: "Más de 1 req/s con estado 5xx en los últimos 5 minutos."
++
++  # Especial CDC — la publicación de eventos depende de Debezium: si se detiene, las facturas se quedan en PENDING.
++  - name: debezium
++    rules:
++      - alert: DebeziumConnectorDown
++        expr: debezium_connected == 0 or kafka_connect_connector_failed_task_count > 0
++        for: 1m
++        labels:
++          severity: critical
++        annotations:
++          summary: "El conector de Debezium no está publicando eventos"
++          description: "Revisa http://localhost:8083/connectors/shopping-outbox/status."
++
++      - alert: ReplicationSlotInactive
++        expr: pg_replication_slots_slot_is_active == 0 or absent(pg_replication_slots_slot_is_active)
++        for: 1m
++        labels:
++          severity: critical
++        annotations:
++          summary: "Nadie está leyendo el slot de replicación de la outbox"
++          description: "PostgreSQL retiene WAL hasta el límite de max_slot_wal_keep_size; si lo supera, el slot se pierde."
++
++      - alert: ReplicationSlotWalHigh
++        expr: pg_replication_slots_pg_wal_lsn_diff > 500e6
++        for: 5m
++        labels:
++          severity: warning
++        annotations:
++          summary: "El slot {{ $labels.slot_name }} retiene más de 500 MB de WAL"
++          description: "Debezium va atrasado o está detenido. El límite es 1 GB."
+````
+
+### `observability/prometheus/prometheus.yml`
+
+````diff
+@@ -19,3 +19,10 @@ scrape_configs:
+     metrics_path: /actuator/prometheus
+     static_configs:
+       - targets: ['shopping-service:8093']
++  # Especial CDC — Debezium (JMX) y el slot de replicación de PostgreSQL
++  - job_name: debezium
++    static_configs:
++      - targets: ['connect:9404']
++  - job_name: postgres
++    static_configs:
++      - targets: ['postgres-exporter:9187']
+````
+
+### `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/port/out/OutboxPort.java`
+
+````diff
+@@ -2,7 +2,8 @@ package academy.digitallab.onlinestore.shopping.domain.port.out;
  
  /**
-- * Ep. 11 — product-service como OAuth2 Resource Server: valida los JWT emitidos por el
-- * Authorization Server (firma verificada vía JWKS). Actuator health/info quedan públicos.
-+ * Ep. 11 — product-service como OAuth2 Resource Server (valida JWT por JWKS).
-+ *
-+ * <p>Como en una tienda online real, el <b>catálogo es público</b>: cualquier visitante puede
-+ * navegar y buscar sin sesión (GET de productos y categorías). Las operaciones de escritura y el
-+ * ajuste de stock exigen autenticación. El login solo se pide al pagar (en el frontend).
+  * Puerto de salida del patrón Outbox (ep. 12): registra un evento en la misma transacción
+- * local que la escritura de negocio, garantizando atomicidad. Un relay lo publica luego a Kafka.
++ * local que la escritura de negocio, garantizando atomicidad. Debezium lo lee del WAL y lo
++ * publica en el topic que se llama como {@code eventType}.
+  */
+ public interface OutboxPort {
+ 
+````
+
+### `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/domain/service/InvoiceService.java`
+
+````diff
+@@ -48,8 +48,8 @@ public class InvoiceService implements InvoiceUseCase {
+     @Transactional
+     public Invoice create(Invoice invoice) {
+         // Ep. 12 — Saga + Outbox: la factura nace en estado PENDING y, en la MISMA transacción,
+-        // se registra el evento en la outbox. Ya no se descuenta stock por HTTP síncrono; un
+-        // relay publica el evento a Kafka y product-service descuenta el stock de forma asíncrona.
++        // se registra el evento en la outbox. Ya no se descuenta stock por HTTP síncrono;
++        // Debezium publica el evento en Kafka y product-service descuenta el stock de forma asíncrona.
+         // El resultado (éxito/fallo) vuelve por Kafka y actualiza el estado (CONFIRMED/CANCELLED).
+         Invoice saved = invoiceRepository.save(invoice.withState("PENDING"));
+ 
+@@ -60,7 +60,7 @@ public class InvoiceService implements InvoiceUseCase {
+                 saved.items().stream()
+                         .map(i -> new InvoiceCreatedEvent.Item(i.productId(), i.quantity()))
+                         .toList());
+-        outboxPort.append("INVOICE", saved.id(), "InvoiceCreated", event);
++        outboxPort.append("INVOICE", saved.id(), "invoice-created", event);
+ 
+         return saved;
+     }
+@@ -114,6 +114,10 @@ public class InvoiceService implements InvoiceUseCase {
+     public Invoice updateState(Long id, String state) {
+         Invoice current = invoiceRepository.findById(id)
+                 .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
++        // Un resultado repetido o atrasado no cambia una factura ya cerrada (p. ej. DELETED).
++        if (!"PENDING".equals(current.state())) {
++            return current;
++        }
+         return invoiceRepository.save(current.withState(state));
+     }
+ }
+````
+
+### `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/OutboxJpaRepository.java`
+
+````diff
+@@ -2,10 +2,14 @@ package academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.persi
+ 
+ import academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.persistence.entity.OutboxEventEntity;
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
++import org.springframework.data.jpa.repository.Query;
+ 
+-import java.util.List;
++import java.time.Instant;
+ 
+ public interface OutboxJpaRepository extends JpaRepository<OutboxEventEntity, Long> {
+ 
+-    List<OutboxEventEntity> findTop100BySentFalseOrderByIdAsc();
++    @Modifying
++    @Query("delete from OutboxEventEntity e where e.createdAt < :limit")
++    int deleteCreatedBefore(Instant limit);
+ }
+````
+
+### `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/adapter/out/persistence/entity/OutboxEventEntity.java`
+
+````diff
+@@ -11,8 +11,8 @@ import jakarta.persistence.Table;
+ import java.time.Instant;
+ 
+ /**
+- * Fila de la tabla Outbox. Se escribe en la misma transacción que la factura; un relay
+- * la publica a Kafka y marca {@code sent = true}.
++ * Fila de la tabla Outbox. Se escribe en la misma transacción que la factura y no se modifica:
++ * Debezium la lee del WAL y la publica en el topic que indica {@code eventType}.
+  */
+ @Entity
+ @Table(name = "outbox_event")
+@@ -37,8 +37,6 @@ public class OutboxEventEntity {
+     @Column(name = "created_at")
+     private Instant createdAt;
+ 
+-    private boolean sent;
+-
+     public OutboxEventEntity() {
+     }
+ 
+@@ -47,7 +45,6 @@ public class OutboxEventEntity {
+         this.aggregateId = aggregateId;
+         this.eventType = eventType;
+         this.payload = payload;
+-        this.sent = false;
+     }
+ 
+     @PrePersist
+@@ -76,12 +73,4 @@ public class OutboxEventEntity {
+     public String getPayload() {
+         return payload;
+     }
+-
+-    public boolean isSent() {
+-        return sent;
+-    }
+-
+-    public void setSent(boolean sent) {
+-        this.sent = sent;
+-    }
+ }
+````
+
+### `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/config/SagaConfig.java`
+
+````diff
+@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Configuration;
+ import org.springframework.scheduling.annotation.EnableScheduling;
+ 
+ /**
+- * Ep. 12 — habilita la mensajería de la saga (relay de outbox y listeners) solo cuando
++ * Ep. 12 — habilita la mensajería de la saga (limpieza de la outbox y listeners) solo cuando
+  * {@code app.saga.enabled=true}. Así los tests que no necesitan Kafka arrancan sin él.
   */
  @Configuration
- @EnableWebSecurity
-@@ -21,8 +25,14 @@ public class SecurityConfig {
-                 .csrf(csrf -> csrf.disable())
-                 .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))  // la consola H2 usa frames
-                 .authorizeHttpRequests(auth -> auth
--                        .requestMatchers("/actuator/**").permitAll()  // dev: métricas/health públicas para Prometheus
-+                        .requestMatchers("/actuator/**").permitAll()
-                         .requestMatchers("/h2-console/**").permitAll()  // solo existe en el perfil local
-+                        // El ajuste de stock (aunque sea GET) requiere autenticación.
-+                        .requestMatchers(HttpMethod.GET, "/products/*/stock").authenticated()
-+                        // Catálogo público: navegar y buscar sin sesión.
-+                        .requestMatchers(HttpMethod.GET, "/products", "/products/**",
-+                                "/categories", "/categories/**").permitAll()
-+                        // Escrituras (crear/actualizar/borrar) requieren autenticación.
-                         .anyRequest().authenticated())
-                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
-         return http.build();
 ````
 
-### `product-service/src/main/resources/application.yml`
+### `shopping-service/src/main/resources/application.yml`
 
 ````diff
-@@ -89,3 +89,16 @@ spring:
-     username: ${SPRING_DATASOURCE_USERNAME:store}
-     password: ${SPRING_DATASOURCE_PASSWORD:store}
-     driver-class-name: org.postgresql.Driver
-+
-+---
-+# Perfil de runtime en Docker: usa el CATÁLOGO real (593 productos) como semilla en vez de la
-+# demo. Se activa junto con 'postgres' (SPRING_PROFILES_ACTIVE=postgres,docker). Es idempotente,
-+# así que el catálogo queda cargado de forma permanente (sobrevive reinicios). Los tests siguen
-+# usando solo 'postgres' con la semilla demo (data.sql).
-+spring:
-+  config:
-+    activate:
-+      on-profile: docker
-+  sql:
-+    init:
-+      data-locations: classpath:data-catalog.sql
+@@ -39,9 +39,11 @@ server:
+ app:
+   saga:
+     enabled: ${APP_SAGA_ENABLED:false}
+-    relay-delay-ms: 1000
++    # Especial CDC — Debezium publica la outbox; aquí solo se borran los eventos antiguos
++    outbox:
++      retention: ${OUTBOX_RETENTION:7d}
++      cleanup-cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * *}
+     topics:
+-      invoice-created: invoice-created
+       stock-processed: stock-processed
+ 
+ # URLs de los servicios dependientes. Por defecto localhost; en Docker se sobreescriben
 ````
 
-### `product-service/src/main/resources/schema.sql`
+### `shopping-service/src/main/resources/data.sql`
 
 ````diff
-@@ -12,9 +12,13 @@ CREATE TABLE IF NOT EXISTS tbl_products (
-     price       DOUBLE PRECISION,
-     status      VARCHAR(50),
-     create_at   DATE,
-+    image_url   VARCHAR(1000),
-     category_id BIGINT REFERENCES tbl_categories (id)
+@@ -1,14 +1,12 @@
+--- Factura demo. IDs explícitos estables + reinicio de secuencia a 100 (para que las facturas
+--- creadas en runtime no colisionen con la semilla).
+-DELETE FROM tbl_invoice_items;
+-DELETE FROM tbl_invoices;
+-
++-- Factura demo. Se inserta una sola vez: las facturas reales y su numeración sobreviven a los reinicios.
++-- Si se borraran, un evento que Debezium entrega tarde podría confirmar otra factura con el mismo id.
+ INSERT INTO tbl_invoices (id, number_invoice, description, customer_id, create_at, state)
+-VALUES (1, '0001', 'invoice office items', 1, DATE '2018-09-05', 'CREATED');
+-
+-INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price) VALUES (1, 1, 1, 1, 178.89);
+-INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price) VALUES (2, 1, 2, 2, 12.5);
+-INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price) VALUES (3, 1, 3, 1, 40.06);
++SELECT 1, '0001', 'invoice office items', 1, DATE '2018-09-05', 'CREATED'
++WHERE NOT EXISTS (SELECT 1 FROM tbl_invoices WHERE id = 1);
+ 
+-ALTER TABLE tbl_invoices ALTER COLUMN id RESTART WITH 100;
+-ALTER TABLE tbl_invoice_items ALTER COLUMN id RESTART WITH 100;
++INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price)
++SELECT 1, 1, 1, 1, 178.89 WHERE NOT EXISTS (SELECT 1 FROM tbl_invoice_items WHERE id = 1);
++INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price)
++SELECT 2, 1, 2, 2, 12.5 WHERE NOT EXISTS (SELECT 1 FROM tbl_invoice_items WHERE id = 2);
++INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price)
++SELECT 3, 1, 3, 1, 40.06 WHERE NOT EXISTS (SELECT 1 FROM tbl_invoice_items WHERE id = 3);
+````
+
+### `shopping-service/src/main/resources/schema.sql`
+
+````diff
+@@ -1,6 +1,6 @@
+ -- Esquema portable H2 / PostgreSQL
+ CREATE TABLE IF NOT EXISTS tbl_invoices (
+-    id             BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
++    id             BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH 100) PRIMARY KEY,
+     number_invoice VARCHAR(255),
+     description    VARCHAR(1000),
+     customer_id    BIGINT,
+@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS tbl_invoices (
  );
  
-+-- Para bases ya existentes (volumen persistido): añade la columna si falta.
-+ALTER TABLE tbl_products ADD COLUMN IF NOT EXISTS image_url VARCHAR(1000);
-+
- -- Ep. 12 — eventos de la saga ya procesados: si Kafka repite uno, no se vuelve a descontar stock.
- CREATE TABLE IF NOT EXISTS processed_event (
-     event_id     VARCHAR(36) PRIMARY KEY,
+ CREATE TABLE IF NOT EXISTS tbl_invoice_items (
+-    id         BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
++    id         BIGINT GENERATED BY DEFAULT AS IDENTITY (START WITH 100) PRIMARY KEY,
+     quantity   DOUBLE PRECISION,
+     price      DOUBLE PRECISION,
+     product_id BIGINT,
+@@ -23,6 +23,6 @@ CREATE TABLE IF NOT EXISTS outbox_event (
+     aggregate_id   BIGINT,
+     event_type     VARCHAR(100),
+     payload        VARCHAR(4000),
+-    created_at     TIMESTAMP,
+-    sent           BOOLEAN DEFAULT FALSE
++    created_at     TIMESTAMP
+ );
++CREATE INDEX IF NOT EXISTS idx_outbox_created_at ON outbox_event (created_at);
 ````
 
-### `product-service/src/test/java/academy/digitallab/onlinestore/product/ProductSecurityWebTest.java`
+### `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/ShoppingServiceIntegrationTest.java`
 
 ````diff
-@@ -9,11 +9,13 @@ import org.springframework.test.web.servlet.MockMvc;
+@@ -63,12 +63,21 @@ class ShoppingServiceIntegrationTest {
+         assertThat(created.state()).isEqualTo("PENDING");
+         // Se escribió un evento en la outbox en la misma transacción.
+         assertThat(outboxRepository.count()).isEqualTo(outboxBefore + 1);
+-        assertThat(outboxRepository.findTop100BySentFalseOrderByIdAsc())
+-                .anyMatch(e -> "InvoiceCreated".equals(e.getEventType())
++        assertThat(outboxRepository.findAll())
++                .anyMatch(e -> "invoice-created".equals(e.getEventType())
+                         && e.getAggregateId().equals(created.id())
+                         && e.getPayload().contains("\"eventId\":\""));
+     }
  
- import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
- import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
- import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
- 
- /**
-- * Ep. 11 — verifica el Resource Server: sin JWT devuelve 401; con un JWT válido, 200.
-- * Usa H2 (perfil local) y un JWT simulado (spring-security-test), sin Authorization Server real.
-+ * Ep. 11 — política de seguridad de product-service (como una tienda online):
-+ * el catálogo (GET) es público; las escrituras y el ajuste de stock exigen JWT.
-+ * Usa H2 (perfil local) y JWT simulado (spring-security-test).
-  */
- @SpringBootTest
- @AutoConfigureMockMvc
-@@ -24,20 +26,29 @@ class ProductSecurityWebTest {
-     MockMvc mockMvc;
- 
-     @Test
--    void productsRequireAuthentication() throws Exception {
--        mockMvc.perform(get("/products"))
--                .andExpect(status().isUnauthorized());
-+    void catalogIsPublic() throws Exception {
-+        mockMvc.perform(get("/products")).andExpect(status().isOk());
-+        mockMvc.perform(get("/products/1")).andExpect(status().isOk());
++    @Test
++    void lateStockResultDoesNotReopenClosedInvoice() {
++        Invoice created = invoiceUseCase.create(new Invoice(null, "0003", "compra", 1L, null, null,
++                List.of(new InvoiceItem(null, 1.0, 10.0, 1L, null)), null));
++        invoiceUseCase.delete(created.id());
++
++        assertThat(invoiceUseCase.updateState(created.id(), "CONFIRMED").state()).isEqualTo("DELETED");
 +    }
 +
-+    @Test
-+    void catalogAlsoWorksWithJwt() throws Exception {
-+        mockMvc.perform(get("/products").with(jwt())).andExpect(status().isOk());
-     }
- 
      @Test
--    void productsAccessibleWithValidJwt() throws Exception {
--        mockMvc.perform(get("/products").with(jwt()))
--                .andExpect(status().isOk());
-+    void writeRequiresAuthentication() throws Exception {
-+        mockMvc.perform(post("/products")).andExpect(status().isUnauthorized());
-+    }
-+
-+    @Test
-+    void stockUpdateRequiresAuthentication() throws Exception {
-+        mockMvc.perform(get("/products/1/stock").param("quantity", "1"))
-+                .andExpect(status().isUnauthorized());
-     }
- 
-     @Test
-     void actuatorHealthIsPublic() throws Exception {
--        mockMvc.perform(get("/actuator/health"))
--                .andExpect(status().isOk());
-+        mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
-     }
- }
+     void findByIdEnrichesUsingProductIdNotItemId() {
+         // La factura demo (data.sql) tiene id=1 con ítems cuyos product_id son 1, 2 y 3.
 ````
 
 ## Código nuevo
 
-### `Makefile`
+### `debezium/Dockerfile`
 
-````makefile
-# Atajos del curso (ep. 14). Requiere Docker y JDK 25 (para build/test).
-COMPOSE_ALL = docker compose -f docker-compose.all.yml
-
-.PHONY: build test up down logs ps token
-
-## Compila y corre los tests (Testcontainers, requiere Docker)
-build:
-	./mvnw clean verify
-
-test:
-	./mvnw test
-
-## Levanta TODO el sistema (microservicios + Kong + Kafka + observabilidad)
-up:
-	$(COMPOSE_ALL) up --build -d
-
-down:
-	$(COMPOSE_ALL) down -v
-
-logs:
-	$(COMPOSE_ALL) logs -f
-
-ps:
-	$(COMPOSE_ALL) ps
-
-## Obtiene un token de servicio (client_credentials) del Authorization Server
-token:
-	@curl -s -u store-client:store-secret \
-		-d grant_type=client_credentials -d scope=product.read \
-		http://localhost:9000/oauth2/token
+````dockerfile
+# Especial CDC — Kafka Connect con Debezium, más el agente que expone sus métricas JMX a Prometheus.
+FROM quay.io/debezium/connect:3.7.1.Final
+# COPY va primero para que /opt/jmx se cree con permisos normales, no con los del --chmod de ADD
+COPY --chown=kafka:kafka debezium/jmx-exporter.yml /opt/jmx/config.yml
+ADD --chown=kafka:kafka --chmod=644 --checksum=sha256:7d61f737fd661610ccc14aea79764faa1ea94a340cbc8f0029b3d2edea3d80c1 \
+    https://repo1.maven.org/maven2/io/prometheus/jmx/jmx_prometheus_javaagent/1.0.1/jmx_prometheus_javaagent-1.0.1.jar \
+    /opt/jmx/agent.jar
+ENV KAFKA_OPTS="-javaagent:/opt/jmx/agent.jar=9404:/opt/jmx/config.yml"
+EXPOSE 8083 9404
 ````
 
-### `auth-server/src/main/java/academy/digitallab/onlinestore/authserver/web/LoginController.java`
+### `debezium/jmx-exporter.yml`
+
+````yaml
+# Solo lo necesario para las alertas (observability/prometheus/alerts.yml) y para ver el retraso del conector.
+lowercaseOutputName: true
+includeObjectNames:
+  - "debezium.postgres:type=connector-metrics,context=streaming,*"
+  - "kafka.connect:type=connect-worker-metrics,connector=*"
+rules:
+  - pattern: 'debezium.postgres<type=connector-metrics, context=streaming, server=([^,>]+).*><>(Connected|MilliSecondsBehindSource)'
+    name: debezium_$2
+    labels: { server: "$1" }
+  - pattern: 'kafka.connect<type=connect-worker-metrics, connector=([^,>]+)><>(connector-failed-task-count|connector-running-task-count)'
+    name: kafka_connect_$2
+    labels: { connector: "$1" }
+````
+
+### `debezium/preparar-bd.sh`
+
+````bash
+#!/bin/sh
+# Espera a que shopping-service cree su tabla outbox y prepara la base para Debezium.
+set -eu
+until [ "$(psql -tAc "SELECT to_regclass('public.outbox_event') IS NOT NULL")" = "t" ]; do
+  echo "Esperando a que shopping-service cree outbox_event..."
+  sleep 2
+done
+psql -v debezium_password="$DEBEZIUM_DB_PASSWORD" -v monitor_password="$MONITOR_DB_PASSWORD" -f /debezium/preparar-bd.sql
+````
+
+### `debezium/preparar-bd.sql`
+
+````sql
+-- Especial CDC — lo que Debezium necesita en shoppingdb. Se puede ejecutar las veces que haga falta.
+\set ON_ERROR_STOP on
+BEGIN;
+
+-- 1. Usuarios con permisos mínimos: Debezium replica y lee la outbox; monitor solo ve estadísticas.
+SELECT 'CREATE ROLE debezium' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'debezium') \gexec
+ALTER ROLE debezium WITH LOGIN REPLICATION PASSWORD :'debezium_password';
+SELECT 'CREATE ROLE monitor' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'monitor') \gexec
+ALTER ROLE monitor WITH LOGIN PASSWORD :'monitor_password';
+GRANT pg_monitor TO monitor;
+
+-- 2. Paso del sondeo a CDC en bases que ya existían: se quitan los eventos ya enviados, para no
+--    repetirlos, y los pendientes pasan a llamarse como su topic.
+DO $$
+BEGIN
+    IF EXISTS (SELECT FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'outbox_event' AND column_name = 'sent') THEN
+        DELETE FROM outbox_event WHERE sent;
+        UPDATE outbox_event SET event_type = 'invoice-created' WHERE event_type = 'InvoiceCreated';
+        ALTER TABLE outbox_event DROP COLUMN sent;
+    END IF;
+END $$;
+
+-- 3. Latido: Debezium escribe aquí cada 10 s. Así confirma su avance aunque no haya facturas y
+--    PostgreSQL puede liberar el WAL que generan las otras bases del servidor.
+CREATE TABLE IF NOT EXISTS debezium_heartbeat (
+    id        INT PRIMARY KEY,
+    last_beat TIMESTAMPTZ NOT NULL
+);
+
+GRANT SELECT ON outbox_event TO debezium;
+GRANT SELECT, INSERT, UPDATE ON debezium_heartbeat TO debezium;
+
+-- 4. Publicación: qué tablas viajan por el WAL. Los borrados de la limpieza no se publican.
+SELECT 'CREATE PUBLICATION shopping_outbox FOR TABLE outbox_event, debezium_heartbeat WITH (publish = ''insert, update'')'
+WHERE NOT EXISTS (SELECT FROM pg_publication WHERE pubname = 'shopping_outbox') \gexec
+
+COMMIT;
+````
+
+### `debezium/registrar-conector.sh`
+
+````bash
+#!/bin/bash
+# Crea el conector o actualiza su configuración (PUT es idempotente) y espera a que esté en marcha.
+set -euo pipefail
+url="${CONNECT_URL:-http://connect:8083}/connectors/shopping-outbox"
+curl -sS --fail-with-body -X PUT -H 'Content-Type: application/json' \
+  --data @/debezium/shopping-outbox.json "$url/config" > /dev/null
+for _ in $(seq 1 30); do
+  estado=$(curl -s "$url/status")
+  if [[ $estado == *'"tasks":[{'*'"state":"RUNNING"'* ]]; then echo "Conector en marcha"; exit 0; fi
+  if [[ $estado == *'"state":"FAILED"'* ]]; then break; fi
+  sleep 1
+done
+echo "El conector no arrancó: $estado" >&2
+exit 1
+````
+
+### `debezium/shopping-outbox.json`
+
+````json
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "tasks.max": "1",
+
+  "database.hostname": "postgres",
+  "database.port": "5432",
+  "database.dbname": "shoppingdb",
+  "database.user": "debezium",
+  "database.password": "${env:DEBEZIUM_DB_PASSWORD}",
+
+  "plugin.name": "pgoutput",
+  "slot.name": "shopping_outbox",
+  "publication.name": "shopping_outbox",
+  "publication.autocreate.mode": "disabled",
+  "topic.prefix": "shopping",
+  "table.include.list": "public.outbox_event",
+  "snapshot.mode": "initial",
+
+  "heartbeat.interval.ms": "10000",
+  "heartbeat.action.query": "INSERT INTO debezium_heartbeat (id, last_beat) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET last_beat = now()",
+
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "topic.creation.default.partitions": "-1",
+  "topic.creation.default.replication.factor": "-1",
+
+  "transforms": "outbox",
+  "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+  "transforms.outbox.predicate": "esOutbox",
+  "transforms.outbox.table.field.event.key": "aggregate_id",
+  "transforms.outbox.route.by.field": "event_type",
+  "transforms.outbox.route.topic.replacement": "${routedByValue}",
+  "predicates": "esOutbox",
+  "predicates.esOutbox.type": "org.apache.kafka.connect.transforms.predicates.TopicNameMatches",
+  "predicates.esOutbox.pattern": "shopping\\.public\\.outbox_event"
+}
+````
+
+### `docs/ESPECIAL-CDC-DEBEZIUM.md`
+
+````markdown
+# Outbox con CDC: del sondeo a Debezium
+
+En T2 · 7, `OutboxRelay` consultaba `outbox_event` cada segundo. Aquí lo sustituye Debezium, que lee el log de
+transacciones de PostgreSQL (WAL) y publica cada evento en Kafka en cuanto se confirma la transacción.
+
+```mermaid
+flowchart LR
+    subgraph tx["Una transacción"]
+        inv[("tbl_invoices")]
+        out[("outbox_event")]
+    end
+    shopping["shopping-service"] --> tx
+    tx --> wal["WAL"]
+    wal -->|"slot shopping_outbox"| connect["Kafka Connect<br/>+ Debezium"]
+    connect -->|"invoice-created"| kafka{{"Kafka"}}
+    kafka --> product["product-service"]
+    product -->|"stock-processed"| kafka
+    kafka --> shopping
+```
+
+## Por qué la outbox sigue ahí
+
+PostgreSQL y Kafka no comparten transacción. Si el servicio guardara la factura y luego publicara en Kafka, una caída entre
+los dos pasos dejaría la factura en `PENDING` para siempre. La tabla se queda; cambia quién la lee.
+
+| | Sondeo (T2 · 7) | CDC con Debezium |
+| --- | --- | --- |
+| Espera | Hasta 1 segundo | Sin intervalo de sondeo |
+| Consultas sin eventos nuevos | Una por segundo | Ninguna sobre la outbox |
+| Varias instancias del servicio | Pueden enviar lo mismo | Un solo lector: el slot |
+| Piezas que operar | Ninguna más | Kafka Connect y el slot |
+
+Con poco volumen, el sondeo sigue siendo una opción válida.
+
+## Qué lo hace apto para producción
+
+| Riesgo | Qué se hace | Dónde |
+| --- | --- | --- |
+| Debezium se detiene y el WAL llena el disco | `max_slot_wal_keep_size=1GB` y alertas | `docker-compose.yml`, `alerts.yml` |
+| Las otras bases generan WAL y `shoppingdb` no | Latido cada 10 s, que hace avanzar el slot | `shopping-outbox.json` |
+| Un evento llega dos veces | `product-service` lo descarta por su `eventId` | T2 · 7 |
+| Un resultado atrasado reabre una factura cerrada | Solo cambian las facturas en `PENDING` | `InvoiceService` |
+| Permisos de más | Usuario `debezium` propio: replica y solo lee la outbox | `preparar-bd.sql` |
+| La contraseña queda a la vista en la API de Connect | Se lee del entorno (`${env:...}`) | `shopping-outbox.json` |
+| La tabla crece sin fin | `OutboxCleaner` borra cada noche lo que tiene más de 7 días | `application.yml` |
+| Los reinicios borran facturas o mensajes | Semilla que se inserta una vez y volumen para Kafka | `data.sql`, `docker-compose.yml` |
+
+## Qué cambiar al desplegar de verdad
+
+El Compose usa un solo nodo de cada cosa. En producción:
+
+- Tres brokers de Kafka y factor de réplica 3 en los topics de Connect y de eventos.
+- Dos o más nodos de Connect con el mismo `GROUP_ID`: si cae uno, otro toma el conector.
+- `DEBEZIUM_DB_PASSWORD` y `MONITOR_DB_PASSWORD` desde un gestor de secretos, y TLS en PostgreSQL y Kafka.
+- La API de Connect (8083) en una red privada: no pide credenciales.
+- `max_slot_wal_keep_size` según el WAL que se genera por hora y el tiempo que se quiera aguantar con Debezium caído.
+- Alertmanager para enviar las alertas; aquí solo se ven en Prometheus.
+- Con réplica de PostgreSQL 17, `slot.failover=true` para no perder el slot al cambiar de primario.
+
+## Si algo falla
+
+**Ver el estado**
+
+```bash
+curl -s localhost:8083/connectors/shopping-outbox/status
+docker compose -f docker-compose.all.yml exec postgres psql -U store -d shoppingdb -c \
+  "SELECT slot_name, active, wal_status, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) FROM pg_replication_slots"
+```
+
+**Una tarea en `FAILED`:** corrige la causa y reiníciala.
+
+```bash
+curl -X POST 'localhost:8083/connectors/shopping-outbox/restart?includeTasks=true&onlyFailed=true'
+```
+
+**El slot se perdió (`wal_status = lost`):** hay que crearlo de nuevo y volver a leer la tabla. Se republican los eventos de
+los últimos 7 días y `product-service` descarta los que ya procesó. Si Debezium estuvo caído más de 7 días, detén antes la
+limpieza: borraría eventos sin publicar.
+
+```bash
+curl -X PUT    localhost:8083/connectors/shopping-outbox/stop
+curl -X DELETE localhost:8083/connectors/shopping-outbox/offsets
+docker compose -f docker-compose.all.yml exec postgres psql -U store -d shoppingdb -c \
+  "SELECT pg_drop_replication_slot('shopping_outbox')"
+curl -X PUT    localhost:8083/connectors/shopping-outbox/resume
+```
+
+**Si se retira Debezium:** borra también el slot. Un slot sin lector retiene WAL hasta el límite.
+````
+
+### `shopping-service/src/main/java/academy/digitallab/onlinestore/shopping/infrastructure/messaging/OutboxCleaner.java`
 
 ````java
-package academy.digitallab.onlinestore.authserver.web;
+package academy.digitallab.onlinestore.shopping.infrastructure.messaging;
 
-import org.springframework.stereotype.Controller;
-import org.springframework.web.bind.annotation.GetMapping;
+import academy.digitallab.onlinestore.shopping.infrastructure.adapter.out.persistence.OutboxJpaRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
 
 /**
- * Sirve la página de login personalizada (estilo de la tienda). El POST /login lo procesa
- * Spring Security (UsernamePasswordAuthenticationFilter).
+ * Especial CDC — borra de la outbox los eventos antiguos. No publica nada: eso lo hace Debezium leyendo el WAL.
+ *
+ * <p>Los eventos se conservan unos días para poder recuperarse: si se pierde el slot de replicación, Debezium
+ * vuelve a leer la tabla completa y product-service descarta los repetidos por su {@code eventId}.
  */
-@Controller
-public class LoginController {
+@Component
+@ConditionalOnProperty(prefix = "app.saga", name = "enabled", havingValue = "true")
+public class OutboxCleaner {
 
-    @GetMapping("/login")
-    public String login() {
-        return "login";
+    private static final Logger log = LoggerFactory.getLogger(OutboxCleaner.class);
+
+    private final OutboxJpaRepository repository;
+    private final Duration retention;
+
+    public OutboxCleaner(OutboxJpaRepository repository,
+                         @Value("${app.saga.outbox.retention}") Duration retention) {
+        this.repository = repository;
+        this.retention = retention;
+    }
+
+    @Scheduled(cron = "${app.saga.outbox.cleanup-cron}")
+    @Transactional
+    public void deleteOldEvents() {
+        int deleted = repository.deleteCreatedBefore(Instant.now().minus(retention));
+        log.info("Outbox: {} eventos con más de {} días borrados", deleted, retention.toDays());
     }
 }
 ````
 
-### `auth-server/src/main/resources/templates/login.html`
+### `shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/OutboxCdcTest.java`
 
-````html
-<!doctype html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org">
-<head>
-  <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Iniciar sesión · Online Store</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-  <style>
-    :root{
-      --primary:#ff6600; --primary-600:#e55c00; --ink:#222; --muted:#666;
-      --surface-2:#f5f5f5; --border:#e0e0e0; --sale:#e60012; --sale-050:#ffeaeb; --success:#008a00;
-      --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-    }
-    *{box-sizing:border-box;}
-    body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--surface-2);
-         font-family:var(--font);color:var(--ink);padding:1.25rem;}
-    .card{width:100%;max-width:400px;background:#fff;border:1px solid var(--border);border-radius:16px;
-          box-shadow:0 8px 24px rgba(0,0,0,.08);padding:2rem 1.9rem;}
-    .brand{font-size:1.7rem;font-weight:800;color:var(--primary);letter-spacing:-.02em;text-align:center;margin:0 0 .25rem;}
-    .brand span{color:var(--ink);}
-    .sub{text-align:center;color:var(--muted);font-size:.9rem;margin:0 0 1.5rem;}
-    label{display:block;font-size:.82rem;font-weight:700;color:var(--ink);margin:.9rem 0 .35rem;}
-    input[type=text],input[type=password]{width:100%;font-family:var(--font);font-size:1rem;color:var(--ink);
-      background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:.75rem .9rem;}
-    input:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px rgba(255,102,0,.12);}
-    button{width:100%;margin-top:1.4rem;background:var(--primary);color:#fff;font-family:var(--font);font-weight:800;
-      font-size:1rem;border:none;border-radius:22px;padding:.85rem;cursor:pointer;box-shadow:0 4px 12px rgba(255,102,0,.28);
-      transition:background .15s ease, transform .1s ease;}
-    button:hover{background:var(--primary-600);} button:active{transform:scale(.99);}
-    .alert{border-radius:10px;padding:.7rem .85rem;font-size:.86rem;font-weight:600;margin-bottom:1rem;}
-    .alert-error{background:var(--sale-050);color:var(--sale);}
-    .alert-ok{background:#e7f6e7;color:var(--success);}
-    .hint{margin-top:1.2rem;text-align:center;font-size:.8rem;color:var(--muted);}
-    .hint code{background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:.1rem .4rem;color:var(--ink);}
-    .safe{margin-top:1rem;text-align:center;color:var(--muted);font-size:.78rem;}
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1 class="brand">Online<span>Store</span></h1>
-    <p class="sub">Inicia sesión para completar tu compra</p>
-
-    <div th:if="${param.error}" class="alert alert-error">Usuario o contraseña incorrectos.</div>
-    <div th:if="${param.logout}" class="alert alert-ok">Cerraste sesión correctamente.</div>
-
-    <form th:action="@{/login}" method="post">
-      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-      <label for="username">Usuario</label>
-      <input type="text" id="username" name="username" autocomplete="username" autofocus required/>
-      <label for="password">Contraseña</label>
-      <input type="password" id="password" name="password" autocomplete="current-password" required/>
-      <button type="submit">Iniciar sesión</button>
-    </form>
-
-    <p class="hint">Demo: <code>user</code> / <code>password</code></p>
-    <p class="safe">🔒 Pago seguro · Garantía de devolución</p>
-  </div>
-</body>
-</html>
-````
-
-### `data/README.md`
-
-````markdown
-# Datos del catálogo (para alumnos)
-
-Aquí están los archivos del catálogo de productos (593 ítems de TI/Computación). **No necesitas el Excel.**
-
-> ✅ **Con `make up` el catálogo se carga AUTOMÁTICAMENTE y de forma permanente.** product-service
-> arranca con el perfil `docker` y usa `data-catalog.sql` como semilla (sobrevive reinicios). Solo usa
-> los comandos de abajo si quieres cargarlo **manualmente** en otra BD o recargarlo.
-
-| Archivo | Para qué |
-|---|---|
-| **`catalog_import.sql`** | Script de carga directo a PostgreSQL (recomendado). |
-| **`catalog.json`** | Mismos datos en JSON (por si cargas vía API o para inspeccionar). |
-| `temu_productos_TI_computacion_593.xlsx` | Fuente original (no la necesitas para cargar). |
-
-## Cargar el catálogo (opción recomendada: SQL)
-
-Con el stack levantado (`make up`), desde la raíz del repo:
+Tiene 159 líneas. Para verlo completo:
 
 ```bash
-PG=$(docker ps --format '{{.Names}}' | grep postgres | head -1)
-docker exec -i "$PG" psql -U store -d productdb -v ON_ERROR_STOP=1 < data/catalog_import.sql
-
-# verificar cuántos productos quedaron
-docker exec -i "$PG" psql -U store -d productdb -tAc "SELECT count(*) FROM tbl_products;"
-```
-
-Luego abre la tienda (http://localhost:4200) y verás el catálogo cargado.
-
-> El script crea las categorías si no existen y agrega los 593 productos (una sola transacción).
-
-## Permanencia
-En Docker (`make up`), product-service usa el perfil `postgres,docker` y carga `data-catalog.sql`
-(este mismo catálogo) como semilla **idempotente** en cada arranque → el catálogo queda **permanente**
-y se re-crea igual tras cualquier reinicio (sin duplicados). La semilla demo de 3 productos solo se usa
-en los tests y en el perfil `local` (H2).
-
-## ¿Cómo se generaron estos archivos?
-Con el generador `scripts/catalog/generate_catalog_sql.py` (lee el Excel y produce el SQL y el JSON).
-Los alumnos normalmente **no** ejecutan el generador; solo usan `catalog_import.sql` / `catalog.json`.
-````
-
-### `data/catalog.json`
-
-Tiene 7118 líneas. Para verlo completo:
-
-```bash
-git show t2_episodio_09_final:data/catalog.json
-```
-
-### `data/catalog_import.sql`
-
-Tiene 605 líneas. Para verlo completo:
-
-```bash
-git show t2_episodio_09_final:data/catalog_import.sql
-```
-
-### `data/temu_productos_TI_computacion_593.xlsx`
-
-Archivo binario. Está en la rama final.
-
-### `docker-compose.all.yml`
-
-````yaml
-# Ep. 14 — Todo el sistema con un solo comando:
-#   docker compose -f docker-compose.all.yml up --build -d
-# Combina, vía 'include', el stack base (Postgres, Auth Server, Kafka, microservicios) con
-# el gateway (Kong) y la observabilidad (Jaeger, Prometheus, Grafana).
-include:
-  - docker-compose.yml
-  - docker-compose.kong.yml
-  - docker-compose.observability.yml
-````
-
-### `docs/PLAN-IMPLEMENTACION.md`
-
-Tiene 187 líneas. Para verlo completo:
-
-```bash
-git show t2_episodio_09_final:docs/PLAN-IMPLEMENTACION.md
-```
-
-### `docs/TDD-vs-TESTCONTAINERS.md`
-
-Tiene 165 líneas. Para verlo completo:
-
-```bash
-git show t2_episodio_09_final:docs/TDD-vs-TESTCONTAINERS.md
-```
-
-### `product-service/src/main/resources/data-catalog.sql`
-
-Tiene 605 líneas. Para verlo completo:
-
-```bash
-git show t2_episodio_09_final:product-service/src/main/resources/data-catalog.sql
-```
-
-### `scripts/catalog/README.md`
-
-````markdown
-# Carga del catálogo (Excel → base de datos)
-
-Genera y carga el catálogo de productos (593 ítems de TI/Computación) desde el Excel de Temu
-hacia la base de datos de **product-service** (`productdb`).
-
-## Camino elegido: SQL (por qué)
-
-Para datos **estáticos y masivos** de catálogo, un **script SQL** es el mejor camino:
-- Carga en **una sola transacción**, rápida y atómica.
-- **No requiere autenticación** ni levantar la app (va directo a PostgreSQL).
-- **Reproducible y revisable** (queda en el repo).
-
-Alternativa **JSON + API REST** (`POST /products`): pasaría por las reglas de dominio/validación,
-pero exige **login (JWT)**, **593 llamadas** y es más lento. Útil para importaciones incrementales
-con validación de negocio. Por eso se genera también `catalog.json` (por si se usa ese camino).
-
-## Archivos
-
-Los artefactos que usan los alumnos viven en **`data/`** (no aquí):
-
-| Archivo | Qué es |
-|---|---|
-| `scripts/catalog/generate_catalog_sql.py` | Generador: lee el `.xlsx` (stdlib, sin dependencias) y produce el SQL y el JSON en `data/`. |
-| `data/catalog_import.sql` | **Script de carga** (categorías + 593 productos) para PostgreSQL/H2. |
-| `data/catalog.json` | Mismos datos en JSON (camino alternativo vía API). |
-| `data/temu_productos_TI_computacion_593.xlsx` | Fuente (hoja `Productos`). |
-
-## Mapeo al esquema de `tbl_products`
-
-| Columna Excel | Campo | Nota |
-|---|---|---|
-| Título | `name` | recortado a 255 |
-| Título | `description` | recortado a 1000 |
-| Precio USD | `price` | |
-| — | `stock` | por defecto **100** (el Excel no trae stock) |
-| — | `status` | `CREATED` |
-| — | `create_at` | `CURRENT_DATE` |
-| Categoría | `category_id` | se crea si no existe; se referencia por nombre |
-
-> Extras del Excel (imagen, rating, precio lista, descuento, Goods ID) **no** caben en el esquema
-> actual; se conservan en `catalog.json`. Ver "Paso 2 sugerido".
-
-## Regenerar el SQL/JSON
-
-El generador escribe por defecto en `data/`:
-```bash
-python3 scripts/catalog/generate_catalog_sql.py
-# (opcional) fuente y salida explícitas:
-# python3 scripts/catalog/generate_catalog_sql.py data/temu_productos_TI_computacion_593.xlsx data
-```
-
-## Cargar en la base de datos (PostgreSQL)
-
-Con el stack levantado (`make up`), desde la raíz del repo:
-```bash
-PG=$(docker ps --format '{{.Names}}' | grep postgres | head -1)
-docker exec -i "$PG" psql -U store -d productdb -v ON_ERROR_STOP=1 < data/catalog_import.sql
-# verificar
-docker exec -i "$PG" psql -U store -d productdb -tAc "SELECT count(*) FROM tbl_products;"
-```
-Validado con `ROLLBACK`: inserta 593 productos sin errores.
-
-## Permanencia (resuelto)
-
-El catálogo queda **permanente automáticamente**: el generador escribe además
-`product-service/src/main/resources/data-catalog.sql` (idempotente). En Docker, product-service arranca
-con el perfil **`postgres,docker`** (`SPRING_PROFILES_ACTIVE`), que fija
-`spring.sql.init.data-locations=classpath:data-catalog.sql` → carga el catálogo en cada arranque sin
-duplicar (DELETE + insert + `ALTER … RESTART WITH 100000`). Verificado: 593 productos que se mantienen
-tras reiniciar el servicio.
-
-- **Tests y perfil `local` (H2):** siguen usando la semilla demo (`data.sql`, 3 productos). Los tests
-  (`ProductServiceIntegrationTest`) esperan esos 3.
-- **Regenerar** el catálogo actualiza a la vez `data/*` y `data-catalog.sql`; hay que reconstruir la
-  imagen de product-service para que tome el nuevo `data-catalog.sql`.
-
-Para un catálogo más rico (imagen, rating, precio lista, descuento), habría que **extender el esquema y
-el dominio** de product-service con esos campos — es una mejora aparte (los datos ya están en el JSON).
-````
-
-### `scripts/catalog/generate_catalog_sql.py`
-
-Tiene 177 líneas. Para verlo completo:
-
-```bash
-git show t2_episodio_09_final:scripts/catalog/generate_catalog_sql.py
+git show especial_cdc_final:shopping-service/src/test/java/academy/digitallab/onlinestore/shopping/OutboxCdcTest.java
 ```
 
 ## Probar
 
 ```bash
 make up
-make ps
-curl http://localhost:8000/products                # sin token: el catálogo es público
-make token
-open http://localhost:9000/login                   # user / password
+curl -s localhost:8083/connectors/shopping-outbox/status        # connector y task en RUNNING
+TOKEN=$(make -s token | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+comprar() { curl -s -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"numberInvoice":"0002","description":"compra","customerId":1,"items":[{"productId":1,"quantity":1,"price":178.89}]}' \
+  http://localhost:8000/invoices; }
+
+comprar; sleep 3
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8000/invoices     # CONFIRMED
+
+docker compose -f docker-compose.all.yml kill connect                        # Debezium caído
+comprar; sleep 3
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:8000/invoices     # la nueva sigue en PENDING
+docker compose -f docker-compose.all.yml start connect                       # al volver, pasa a CONFIRMED
 make down
 ```
 
-Resultado esperado: 593 productos sin iniciar sesión. Las facturas y los clientes siguen respondiendo `401` sin token. Los
-tests quedan en 17.
+Resultado esperado: con Debezium caído la compra se acepta igual y espera en `PENDING`. Cuando Connect vuelve, la factura
+termina en `CONFIRMED` sin hacer nada más. Si lo dejas apagado algo más de un minuto, Prometheus
+(http://localhost:9090/alerts) muestra `ReplicationSlotInactive`. Los tests pasan de 17 a 19.
