@@ -23,6 +23,7 @@ import org.springframework.security.config.annotation.web.configuration.OAuth2Au
 import org.springframework.security.config.annotation.web.configurers.oauth2.server.authorization.OAuth2AuthorizationServerConfigurer;
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
+import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
 import org.springframework.security.oauth2.core.oidc.OidcScopes;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
@@ -35,6 +36,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -127,6 +129,11 @@ public class AuthorizationServerConfig {
                 .clientSettings(ClientSettings.builder()
                         .requireProofKey(true)              // PKCE obligatorio
                         .requireAuthorizationConsent(false)
+                        .build())
+                // La sesión de la tienda dura 1 hora (por defecto, 5 minutos). Un cliente público no
+                // recibe refresh token, así que al caducar hay que volver a iniciar sesión.
+                .tokenSettings(TokenSettings.builder()
+                        .accessTokenTimeToLive(Duration.ofHours(1))
                         .build())
                 .build();
 
