@@ -297,7 +297,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `docker-compose.yml`
 
 ````diff
-@@ -57,7 +57,8 @@ services:
+@@ -61,7 +61,8 @@ services:
        context: .
        dockerfile: product-service/Dockerfile
      environment:
@@ -546,7 +546,7 @@ git checkout t2_episodio_09_final                   # el proyecto al terminar
 ### `product-service/src/main/resources/application.yml`
 
 ````diff
-@@ -89,3 +89,16 @@ spring:
+@@ -92,3 +92,16 @@ spring:
      username: ${SPRING_DATASOURCE_USERNAME:store}
      password: ${SPRING_DATASOURCE_PASSWORD:store}
      driver-class-name: org.postgresql.Driver
