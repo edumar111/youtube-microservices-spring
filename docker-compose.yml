@@ -49,6 +49,10 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Los mensajes y los offsets sobreviven a los reinicios
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafkadata:/var/lib/kafka/data
     ports:
       - "9092:9092"
 
@@ -124,3 +128,4 @@ services:
 
 volumes:
   pgdata:
+  kafkadata:
