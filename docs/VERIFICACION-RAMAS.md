@@ -112,5 +112,15 @@ numerarlas desde 100. Ahora la factura de ejemplo se inserta una sola vez. El ar
 - **H2:** `t1_episodio_05_final` (`533177d`) arranca con la factura de ejemplo y crea la 100. Ahí la base está en
   memoria, así que se vacía al apagar.
 
-`product-service` y `customer-service` no se tocaron: `product-service` sigue restaurando su catálogo, y con él el stock, en
-cada arranque.
+## Arreglo posterior: productos, stock y clientes sobreviven a los reinicios
+
+Hecho el 29 de diciembre de 2026. `product-service` y `customer-service` también vaciaban sus tablas en cada arranque. Ahora los
+datos de ejemplo se insertan solo con las tablas vacías y el catálogo de Docker se carga una sola vez. El arreglo está en todas
+las ramas desde `t1_episodio_04_final`, bases incluidas.
+
+- **Tests:** los de `product-service` y `customer-service` en las 16 ramas finales desde T1 · 7. Todos pasan.
+- **Reinicio real:** los dos servicios arrancados varias veces sobre la misma base PostgreSQL, en `t1_episodio_06_final` y
+  `especial_ia_final`: se conservan los productos y clientes nuevos, el stock y la numeración.
+- **Catálogo de Docker:** en `especial_ia_final`, con el perfil `postgres,docker`: reemplaza la semilla demo por los 593
+  productos y, tras dos reinicios, conserva los productos nuevos y el stock descontado. No se repitió con Docker Compose.
+- **H2:** `t1_episodio_04_final` y `t1_episodio_05_final` arrancan con los datos de ejemplo.

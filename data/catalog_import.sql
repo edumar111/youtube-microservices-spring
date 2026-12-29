@@ -1,5 +1,5 @@
 -- Catálogo generado desde el Excel de Temu. Idempotente: puede ejecutarse varias veces.
--- Se usa como carga manual (psql) y como semilla del runtime en Docker (data-catalog.sql).
+-- Carga manual (psql). ¡Borra los productos y el stock actuales! La semilla de Docker es data-catalog.sql.
 -- Productos: 593 · Categorías: 2 · Filas omitidas: 0
 DELETE FROM tbl_products;
 DELETE FROM tbl_categories;
