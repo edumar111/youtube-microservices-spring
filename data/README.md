@@ -26,12 +26,12 @@ docker exec -i "$PG" psql -U store -d productdb -tAc "SELECT count(*) FROM tbl_p
 
 Luego abre la tienda (http://localhost:4200) y verás el catálogo cargado.
 
-> El script crea las categorías si no existen y agrega los 593 productos (una sola transacción).
+> ⚠️ El script **borra los productos y categorías actuales** y carga los 593 del catálogo, con su stock inicial.
 
 ## Permanencia
 En Docker (`make up`), product-service usa el perfil `postgres,docker` y carga `data-catalog.sql`
-(este mismo catálogo) como semilla **idempotente** en cada arranque → el catálogo queda **permanente**
-y se re-crea igual tras cualquier reinicio (sin duplicados). La semilla demo de 3 productos solo se usa
+(este mismo catálogo) solo en el primer arranque → los productos nuevos y el stock **se conservan** al
+reiniciar. Para volver al catálogo original, usa `make down` (borra los datos) y `make up`. La semilla demo de 3 productos solo se usa
 en los tests y en el perfil `local` (H2).
 
 ## ¿Cómo se generaron estos archivos?
