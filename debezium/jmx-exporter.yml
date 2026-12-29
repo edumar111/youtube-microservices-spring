@@ -1,0 +1,12 @@
+# Solo lo necesario para las alertas (observability/prometheus/alerts.yml) y para ver el retraso del conector.
+lowercaseOutputName: true
+includeObjectNames:
+  - "debezium.postgres:type=connector-metrics,context=streaming,*"
+  - "kafka.connect:type=connect-worker-metrics,connector=*"
+rules:
+  - pattern: 'debezium.postgres<type=connector-metrics, context=streaming, server=([^,>]+).*><>(Connected|MilliSecondsBehindSource)'
+    name: debezium_$2
+    labels: { server: "$1" }
+  - pattern: 'kafka.connect<type=connect-worker-metrics, connector=([^,>]+)><>(connector-failed-task-count|connector-running-task-count)'
+    name: kafka_connect_$2
+    labels: { connector: "$1" }

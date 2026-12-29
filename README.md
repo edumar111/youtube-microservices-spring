@@ -73,6 +73,7 @@ make down
 | Grafana | http://localhost:3000 | dashboards (admin/admin) |
 | PostgreSQL | localhost:5432 | store/store |
 | Kafka | localhost:9092 | saga/outbox |
+| Kafka Connect (Debezium) | http://localhost:8083 | estado del conector; solo desde este equipo |
 
 **Token de servicio (client_credentials):** `make token`
 
@@ -112,6 +113,7 @@ Cada microservicio usa **arquitectura hexagonal**: `domain` (modelos, puertos, c
 ## 📚 Documentación
 Ver la carpeta [`docs/`](docs/):
 - `PLAN-IMPLEMENTACION.md` — plan completo de la migración (ep. 1–15).
+- [`ESPECIAL-CDC-DEBEZIUM.md`](docs/ESPECIAL-CDC-DEBEZIUM.md) — outbox con Debezium: por qué, producción y qué hacer si falla.
 - `TDD-vs-TESTCONTAINERS.md` — tests: unitarios vs integración; TDD vs Testcontainers.
 
 ## 🛠️ Solución de problemas

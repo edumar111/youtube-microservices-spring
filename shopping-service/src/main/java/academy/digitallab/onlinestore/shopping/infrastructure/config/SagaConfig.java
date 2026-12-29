@@ -5,7 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Ep. 12 — habilita la mensajería de la saga (relay de outbox y listeners) solo cuando
+ * Ep. 12 — habilita la mensajería de la saga (limpieza de la outbox y listeners) solo cuando
  * {@code app.saga.enabled=true}. Así los tests que no necesitan Kafka arrancan sin él.
  */
 @Configuration

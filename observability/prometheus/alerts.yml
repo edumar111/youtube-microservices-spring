@@ -19,3 +19,33 @@ groups:
         annotations:
           summary: "Errores 5xx elevados en {{ $labels.job }}"
           description: "Más de 1 req/s con estado 5xx en los últimos 5 minutos."
+
+  # Especial CDC — la publicación de eventos depende de Debezium: si se detiene, las facturas se quedan en PENDING.
+  - name: debezium
+    rules:
+      - alert: DebeziumConnectorDown
+        expr: debezium_connected == 0 or kafka_connect_connector_failed_task_count > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "El conector de Debezium no está publicando eventos"
+          description: "Revisa http://localhost:8083/connectors/shopping-outbox/status."
+
+      - alert: ReplicationSlotInactive
+        expr: pg_replication_slots_slot_is_active == 0 or absent(pg_replication_slots_slot_is_active)
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nadie está leyendo el slot de replicación de la outbox"
+          description: "PostgreSQL retiene WAL hasta el límite de max_slot_wal_keep_size; si lo supera, el slot se pierde."
+
+      - alert: ReplicationSlotWalHigh
+        expr: pg_replication_slots_pg_wal_lsn_diff > 500e6
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "El slot {{ $labels.slot_name }} retiene más de 500 MB de WAL"
+          description: "Debezium va atrasado o está detenido. El límite es 1 GB."

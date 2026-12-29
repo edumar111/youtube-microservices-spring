@@ -11,8 +11,8 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Fila de la tabla Outbox. Se escribe en la misma transacción que la factura; un relay
- * la publica a Kafka y marca {@code sent = true}.
+ * Fila de la tabla Outbox. Se escribe en la misma transacción que la factura y no se modifica:
+ * Debezium la lee del WAL y la publica en el topic que indica {@code eventType}.
  */
 @Entity
 @Table(name = "outbox_event")
@@ -37,8 +37,6 @@ public class OutboxEventEntity {
     @Column(name = "created_at")
     private Instant createdAt;
 
-    private boolean sent;
-
     public OutboxEventEntity() {
     }
 
@@ -47,7 +45,6 @@ public class OutboxEventEntity {
         this.aggregateId = aggregateId;
         this.eventType = eventType;
         this.payload = payload;
-        this.sent = false;
     }
 
     @PrePersist
@@ -75,13 +72,5 @@ public class OutboxEventEntity {
 
     public String getPayload() {
         return payload;
-    }
-
-    public boolean isSent() {
-        return sent;
-    }
-
-    public void setSent(boolean sent) {
-        this.sent = sent;
     }
 }

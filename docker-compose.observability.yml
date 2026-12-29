@@ -22,6 +22,17 @@ services:
     ports:
       - "9090:9090"
 
+  # Especial CDC — métricas de PostgreSQL: cuánto WAL retiene el slot de Debezium
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.20.1
+    environment:
+      DATA_SOURCE_URI: postgres:5432/shoppingdb?sslmode=disable
+      DATA_SOURCE_USER: monitor
+      DATA_SOURCE_PASS: ${MONITOR_DB_PASSWORD:-monitor}
+    depends_on:
+      debezium-db:
+        condition: service_completed_successfully
+
   # Ep. 13 — Grafana (datasource y dashboard provisionados)
   grafana:
     image: grafana/grafana:11.4.0

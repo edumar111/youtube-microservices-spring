@@ -19,3 +19,10 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['shopping-service:8093']
+  # Especial CDC — Debezium (JMX) y el slot de replicación de PostgreSQL
+  - job_name: debezium
+    static_configs:
+      - targets: ['connect:9404']
+  - job_name: postgres
+    static_configs:
+      - targets: ['postgres-exporter:9187']

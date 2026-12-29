@@ -1,14 +1,12 @@
--- Factura demo. IDs explícitos estables + reinicio de secuencia a 100 (para que las facturas
--- creadas en runtime no colisionen con la semilla).
-DELETE FROM tbl_invoice_items;
-DELETE FROM tbl_invoices;
-
+-- Factura demo. Se inserta una sola vez: las facturas reales y su numeración sobreviven a los reinicios.
+-- Si se borraran, un evento que Debezium entrega tarde podría confirmar otra factura con el mismo id.
 INSERT INTO tbl_invoices (id, number_invoice, description, customer_id, create_at, state)
-VALUES (1, '0001', 'invoice office items', 1, DATE '2018-09-05', 'CREATED');
+SELECT 1, '0001', 'invoice office items', 1, DATE '2018-09-05', 'CREATED'
+WHERE NOT EXISTS (SELECT 1 FROM tbl_invoices WHERE id = 1);
 
-INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price) VALUES (1, 1, 1, 1, 178.89);
-INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price) VALUES (2, 1, 2, 2, 12.5);
-INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price) VALUES (3, 1, 3, 1, 40.06);
-
-ALTER TABLE tbl_invoices ALTER COLUMN id RESTART WITH 100;
-ALTER TABLE tbl_invoice_items ALTER COLUMN id RESTART WITH 100;
+INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price)
+SELECT 1, 1, 1, 1, 178.89 WHERE NOT EXISTS (SELECT 1 FROM tbl_invoice_items WHERE id = 1);
+INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price)
+SELECT 2, 1, 2, 2, 12.5 WHERE NOT EXISTS (SELECT 1 FROM tbl_invoice_items WHERE id = 2);
+INSERT INTO tbl_invoice_items (id, invoice_id, product_id, quantity, price)
+SELECT 3, 1, 3, 1, 40.06 WHERE NOT EXISTS (SELECT 1 FROM tbl_invoice_items WHERE id = 3);

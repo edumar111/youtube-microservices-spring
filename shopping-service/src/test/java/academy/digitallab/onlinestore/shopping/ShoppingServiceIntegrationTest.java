@@ -63,10 +63,19 @@ class ShoppingServiceIntegrationTest {
         assertThat(created.state()).isEqualTo("PENDING");
         // Se escribió un evento en la outbox en la misma transacción.
         assertThat(outboxRepository.count()).isEqualTo(outboxBefore + 1);
-        assertThat(outboxRepository.findTop100BySentFalseOrderByIdAsc())
-                .anyMatch(e -> "InvoiceCreated".equals(e.getEventType())
+        assertThat(outboxRepository.findAll())
+                .anyMatch(e -> "invoice-created".equals(e.getEventType())
                         && e.getAggregateId().equals(created.id())
                         && e.getPayload().contains("\"eventId\":\""));
+    }
+
+    @Test
+    void lateStockResultDoesNotReopenClosedInvoice() {
+        Invoice created = invoiceUseCase.create(new Invoice(null, "0003", "compra", 1L, null, null,
+                List.of(new InvoiceItem(null, 1.0, 10.0, 1L, null)), null));
+        invoiceUseCase.delete(created.id());
+
+        assertThat(invoiceUseCase.updateState(created.id(), "CONFIRMED").state()).isEqualTo("DELETED");
     }
 
     @Test

@@ -1,0 +1,36 @@
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "tasks.max": "1",
+
+  "database.hostname": "postgres",
+  "database.port": "5432",
+  "database.dbname": "shoppingdb",
+  "database.user": "debezium",
+  "database.password": "${env:DEBEZIUM_DB_PASSWORD}",
+
+  "plugin.name": "pgoutput",
+  "slot.name": "shopping_outbox",
+  "publication.name": "shopping_outbox",
+  "publication.autocreate.mode": "disabled",
+  "topic.prefix": "shopping",
+  "table.include.list": "public.outbox_event",
+  "snapshot.mode": "initial",
+
+  "heartbeat.interval.ms": "10000",
+  "heartbeat.action.query": "INSERT INTO debezium_heartbeat (id, last_beat) VALUES (1, now()) ON CONFLICT (id) DO UPDATE SET last_beat = now()",
+
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "topic.creation.default.partitions": "-1",
+  "topic.creation.default.replication.factor": "-1",
+
+  "transforms": "outbox",
+  "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+  "transforms.outbox.predicate": "esOutbox",
+  "transforms.outbox.table.field.event.key": "aggregate_id",
+  "transforms.outbox.route.by.field": "event_type",
+  "transforms.outbox.route.topic.replacement": "${routedByValue}",
+  "predicates": "esOutbox",
+  "predicates.esOutbox.type": "org.apache.kafka.connect.transforms.predicates.TopicNameMatches",
+  "predicates.esOutbox.pattern": "shopping\\.public\\.outbox_event"
+}

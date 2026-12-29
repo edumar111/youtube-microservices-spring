@@ -39,9 +39,11 @@ server:
 app:
   saga:
     enabled: ${APP_SAGA_ENABLED:false}
-    relay-delay-ms: 1000
+    # Especial CDC — Debezium publica la outbox; aquí solo se borran los eventos antiguos
+    outbox:
+      retention: ${OUTBOX_RETENTION:7d}
+      cleanup-cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * *}
     topics:
-      invoice-created: invoice-created
       stock-processed: stock-processed
 
 # URLs de los servicios dependientes. Por defecto localhost; en Docker se sobreescriben

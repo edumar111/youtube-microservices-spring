@@ -48,8 +48,8 @@ public class InvoiceService implements InvoiceUseCase {
     @Transactional
     public Invoice create(Invoice invoice) {
         // Ep. 12 — Saga + Outbox: la factura nace en estado PENDING y, en la MISMA transacción,
-        // se registra el evento en la outbox. Ya no se descuenta stock por HTTP síncrono; un
-        // relay publica el evento a Kafka y product-service descuenta el stock de forma asíncrona.
+        // se registra el evento en la outbox. Ya no se descuenta stock por HTTP síncrono;
+        // Debezium publica el evento en Kafka y product-service descuenta el stock de forma asíncrona.
         // El resultado (éxito/fallo) vuelve por Kafka y actualiza el estado (CONFIRMED/CANCELLED).
         Invoice saved = invoiceRepository.save(invoice.withState("PENDING"));
 
@@ -60,7 +60,7 @@ public class InvoiceService implements InvoiceUseCase {
                 saved.items().stream()
                         .map(i -> new InvoiceCreatedEvent.Item(i.productId(), i.quantity()))
                         .toList());
-        outboxPort.append("INVOICE", saved.id(), "InvoiceCreated", event);
+        outboxPort.append("INVOICE", saved.id(), "invoice-created", event);
 
         return saved;
     }
@@ -114,6 +114,10 @@ public class InvoiceService implements InvoiceUseCase {
     public Invoice updateState(Long id, String state) {
         Invoice current = invoiceRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
+        // Un resultado repetido o atrasado no cambia una factura ya cerrada (p. ej. DELETED).
+        if (!"PENDING".equals(current.state())) {
+            return current;
+        }
         return invoiceRepository.save(current.withState(state));
     }
 }

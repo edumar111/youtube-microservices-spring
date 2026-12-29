@@ -6,6 +6,8 @@ services:
 
   postgres:
     image: postgres:17-alpine
+    # Especial CDC — WAL lógico para Debezium. Si se detiene, retiene como mucho 1 GB de WAL y no llena el disco.
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=1GB"]
     environment:
       POSTGRES_USER: store
       POSTGRES_PASSWORD: store
@@ -49,8 +51,80 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Los mensajes y los offsets de Debezium sobreviven a los reinicios
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafkadata:/var/lib/kafka/data
     ports:
       - "9092:9092"
+
+  # Especial CDC — Debezium lee la outbox del WAL y la publica en Kafka
+  connect:
+    build:
+      context: .
+      dockerfile: debezium/Dockerfile
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: onlinestore-connect
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      # Con un solo broker no puede haber más de una copia; en producción, 3
+      CONNECT_CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      CONNECT_STATUS_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_FLUSH_INTERVAL_MS: 10000
+      HEAP_OPTS: -Xms256m -Xmx512m
+      # El conector lee la contraseña del entorno: no aparece en su configuración ni en la API REST
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: DEBEZIUM_DB_PASSWORD
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD:-debezium}
+    ports:
+      # La API REST no pide credenciales: solo se abre en este equipo
+      - "127.0.0.1:8083:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8083/connectors"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+
+  # Crea el usuario, la publicación y la tabla de latido, y termina
+  debezium-db:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: postgres
+      PGDATABASE: shoppingdb
+      PGUSER: store
+      PGPASSWORD: store
+      DEBEZIUM_DB_PASSWORD: ${DEBEZIUM_DB_PASSWORD:-debezium}
+      MONITOR_DB_PASSWORD: ${MONITOR_DB_PASSWORD:-monitor}
+    volumes:
+      - ./debezium:/debezium:ro
+    entrypoint: ["/debezium/preparar-bd.sh"]
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Registra el conector y termina
+  debezium-connector:
+    image: quay.io/debezium/connect:3.7.1.Final
+    volumes:
+      - ./debezium:/debezium:ro
+    entrypoint: ["/debezium/registrar-conector.sh"]
+    restart: on-failure
+    depends_on:
+      connect:
+        condition: service_healthy
+      debezium-db:
+        condition: service_completed_successfully
 
   product-service:
     build:
@@ -124,3 +198,4 @@ services:
 
 volumes:
   pgdata:
+  kafkadata:
